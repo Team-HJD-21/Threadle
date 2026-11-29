@@ -16,6 +16,7 @@ class Queue:
             db.execute('PRAGMA journal_mode=WAL')
             db.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, event TEXT NOT NULL, '
                        'payload TEXT, done INTEGER DEFAULT 0, attempts INTEGER DEFAULT 0, next REAL DEFAULT 0)')
+            db.execute('CREATE INDEX IF NOT EXISTS jobs_pending ON jobs(done) WHERE done=0')
             db.execute('CREATE TABLE IF NOT EXISTS coalescing_jobs(id TEXT PRIMARY KEY,topic TEXT NOT NULL,received REAL NOT NULL,group_id TEXT)')
             db.execute('CREATE INDEX IF NOT EXISTS coalescing_topic ON coalescing_jobs(topic,received)')
             db.execute('CREATE TABLE IF NOT EXISTS delivery_groups(id TEXT PRIMARY KEY,leader TEXT NOT NULL,job_ids TEXT NOT NULL,payload TEXT)')
@@ -72,7 +73,9 @@ class Queue:
                 AND NOT EXISTS (SELECT 1 FROM coalescing_jobs c WHERE c.id=jobs.id
                     AND c.group_id IS NULL AND ?>0 AND c.received>?)
                 AND NOT EXISTS (SELECT 1 FROM coalescing_jobs current
-                    JOIN coalescing_jobs older ON older.topic=current.topic JOIN jobs prior ON prior.id=older.id
+                    JOIN coalescing_jobs older ON older.topic=current.topic
+                    -- Keep the topic lookup ahead of the pending-job lookup.
+                    CROSS JOIN jobs prior ON prior.id=older.id
                     WHERE current.id=jobs.id AND prior.done=0 AND prior.rowid<jobs.rowid
                     AND CASE WHEN json_valid(jobs.payload) THEN coalesce(json_extract(jobs.payload,'$.action'),'') ELSE '' END<>'deleted'
                     AND NOT EXISTS (SELECT 1 FROM deferred_thread_jobs d WHERE d.delivery=prior.id AND prior.attempts=0))
