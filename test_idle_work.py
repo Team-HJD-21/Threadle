@@ -34,6 +34,26 @@ class IdleWorkTests(unittest.TestCase):
         self.assertTrue(queue.wait_for_work())
         self.assertEqual(queue.next()[0],'new')
 
+    def test_reopened_queue_indexes_pending_jobs_and_preserves_delivery_order(self):
+        queue = Queue(self.root / 'queue.db')
+        with queue.connect() as db:
+            db.execute('DROP INDEX IF EXISTS jobs_pending')
+        queue.put('processed', 'issues', {})
+        queue.finish('processed')
+        queue.put('z-first', 'issues', {})
+        queue.put('a-second', 'issues', {})
+
+        reopened = Queue(queue.path)
+        with reopened.connect() as db:
+            indexes = db.execute('PRAGMA index_list(jobs)').fetchall()
+        self.assertTrue(any(name == 'jobs_pending' and partial for _, name, _, _, partial in indexes))
+        reopened.put('processed', 'issues', {})
+        self.assertEqual('z-first', reopened.next()[0])
+        reopened.finish('z-first')
+        self.assertEqual('a-second', reopened.next()[0])
+        reopened.finish('a-second')
+        self.assertIsNone(reopened.next())
+
     def test_retry_deadline_shortens_idle_wait_and_empty_queue_stays_asleep(self):
         queue=Queue(self.root/'queue.db');queue.wake=Mock()
         queue.put('retry','issues',{})

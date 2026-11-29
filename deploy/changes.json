@@ -1,5 +1,5 @@
 {
-  "version": "v1.0.0-beta.58",
+  "version": "v1.0.0-beta.59",
   "baseline": "2026.11.02.8",
   "files": {
     "demo_web.py": {
@@ -615,14 +615,15 @@
     },
     "delivery.py": {
       "before": "a25bc5076e93ad49abc4a0d552f8d000f94c8a48b5041d151e463a28d880cb8f",
-      "after": "65d9220e3d8add4a400a7107ca5dd2ef6f302a0657f03dbe9c6caaa863b06fe3",
+      "after": "dadbdf52723a3c62f28de1d00d9507aec95bf30d6464c349121446cc6f89a512",
       "previous": [
         "b53c78ccd42f68d99f0bba55c1384fcd66d2f0ab50c23d912600debfee8fdf35",
         "54ada684cebd0899c3e7fe74d09ee0368f72c6b0c5adb59539e27bb4bbea8ec9",
         "f9fd931f20bee24ca906868b6b29c7f974e096612969f7b66bba755923586cde",
         "70db8c2203de012b843730e058db608cf8c9b2926bb1856e269e1a848d5d131d",
         "69199a517408540081ab7ddb55d0123caec36dab65bd0f185a4f47b13e10234e",
-        "e75193c5ccdc91dfaf82443ebcb74b9f377b0f1496465e83e35b0cc74328c960"
+        "e75193c5ccdc91dfaf82443ebcb74b9f377b0f1496465e83e35b0cc74328c960",
+        "65d9220e3d8add4a400a7107ca5dd2ef6f302a0657f03dbe9c6caaa863b06fe3"
       ]
     },
     "deferred_threads.py": {
