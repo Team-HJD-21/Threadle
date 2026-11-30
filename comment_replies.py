@@ -234,6 +234,8 @@ class Replies:
                     mode = 'review'
                     break
             if mode != 'review':
+                from thread_card_v2 import restore
+                value = restore(value, bot['id'])
                 urls = {embed['url'] for embed in value.get('embeds', []) if embed.get('url')}
                 if len(urls) != 1:
                     raise ConnectError('The reply target has no unique GitHub source.', 400)

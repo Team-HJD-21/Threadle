@@ -287,6 +287,11 @@ RELEASES.insert(0, ('v1.0.0-beta.61', 'Discord 입력을 GitHub 댓글 카드로
    'Locally edited originals and ordinary comments or quoted replies with uploaded files are preserved.'),
 ]))
 
+RELEASES.insert(0, ('v1.0.0-beta.62', '새 형식 Discord 카드에 답장', 'Reply to Discord Components V2 cards', [
+  ('새 형식의 Threadle 카드에 답장할 때 카드가 가리키는 GitHub 원문을 인용할 수 있습니다.',
+   'Replies to Threadle Components V2 cards can quote the linked GitHub source.'),
+]))
+
 def content(t,admin=False):
     title=t('사이트·관리자 패치노트','Website & administration changelog') if admin else t('Threadle 패치노트','Threadle changelog')
     intro=t('사이트와 운영 관리 화면의 변경 사항입니다.','Changes to the website and operational administration.') if admin else t('Discord에서 사용하는 Threadle의 새 기능과 개선 사항입니다.','New features and improvements to Threadle in Discord.')

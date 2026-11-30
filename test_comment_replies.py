@@ -182,6 +182,44 @@ class ReplyTests(TestCase):
         self.assertEqual(self.flags()[0], 'quote')
         self.assertFalse(self.deleted)
 
+    def test_reply_quotes_the_github_source_of_an_owned_components_v2_card(self):
+        from thread_card_v2 import render
+
+        self.quote_card()
+        card = self.messages[('7777', '9002')]
+        card['embeds'][0]['description'] = 'Discord card preview'
+        self.messages[('7777', '9002')] = dict(render(card), embeds=[])
+
+        self.send('9002')
+
+        self.assertEqual(self.job()['state'], 'done')
+        self.assertEqual(self.flags()[0], 'quote')
+        self.assertIn('> [reviewer](https://github.com/one/repo/pull/7#issuecomment-20)', self.writes[0]['body'])
+        self.assertIn('> Original **GitHub** text.', self.writes[0]['body'])
+        self.assertNotIn('Discord card preview', self.writes[0]['body'])
+
+    def test_components_v2_quote_rejects_foreign_or_ambiguous_targets(self):
+        from thread_card_v2 import render
+
+        source = 'https://github.com/one/repo/pull/7#issuecomment-20'
+        cases = (
+            ('another bot', '9999', [source]),
+            ('another PR', '9000', [source.replace('/pull/7#', '/pull/8#')]),
+            ('multiple sources', '9000', [source, source.replace('issuecomment-20', 'issuecomment-21')]),
+        )
+        for index, (case, author, urls) in enumerate(cases, 8000):
+            with self.subTest(case=case):
+                card = {'id': '9002', 'author': {'id': author, 'bot': True},
+                        'embeds': [{'title': 'Pull request comment', 'url': url} for url in urls]}
+                self.messages[('7777', '9002')] = dict(render(card), embeds=[])
+
+                self.send('9002', identity=str(index))
+
+                with self.accounts.db() as db:
+                    state = db.execute('SELECT state FROM comment_outbox WHERE id=?', (str(index),)).fetchone()[0]
+                self.assertEqual(state, 'failed')
+                self.assertFalse(self.writes)
+
     def test_quote_retries_its_card_before_cleanup_and_syncs_github_deletion(self):
         from alert_policy import should_alert
         self.quote_card()
