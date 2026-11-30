@@ -36,10 +36,9 @@ Repository setup remains restricted to server administrators.
    channel permissions remain present. Command synchronization publishes
    `/account` on startup automatically. The bot needs View Channel, Read Message
    History, Send Messages, Send Messages in Threads, and Add Reactions for receipts.
-   Give its existing role **Manage Messages** to remove a review-reply input after
-   the review card reflects it. Without this permission the input remains and a
-   quiet warning explains why; notification delivery still works. Reinviting the
-   bot is not required to change its existing role permissions.
+   Give its existing role **Manage Messages** to remove a forwarded input after
+   the GitHub card reflects it. Without this permission the input remains and a
+   quiet warning explains why. You can update the role on the installed bot.
 
 GitHub `github_app_authorization` revocation webhooks are signature-verified and
 cancel personal credentials; no new periodic repository scan is introduced.
@@ -51,6 +50,9 @@ cancel personal credentials; no new periodic repository scan is introduced.
 - Ordinary PR messages are conversation comments, not new code-line reviews.
 - Discord **Reply** to a Threadle notification or an already-forwarded comment
   quotes its GitHub original. Discord-only messages are not copied to GitHub.
+- Ordinary comments and quoted replies appear as GitHub cards in the original
+  Discord thread. Threadle removes the input after the card is posted and keeps
+  edited inputs and messages with Discord file uploads.
 - Reply to a code/file review card instead posts in that exact GitHub review
   conversation. Replies to continuation cards use the same conversation root.
   The webhook updates the existing card before the unchanged Discord input is
@@ -102,14 +104,12 @@ rather than reusing a potentially consumed refresh token.
 
 Each outgoing comment has a durable operation ID **before** the network request
 and an authenticated HTML comment receipt, invisible in GitHub's rendered view.
-An echo must match a recorded operation, GitHub author ID, repository ID, item
-number/type, and the resulting comment ID. It is suppressed only in the originating
-Discord connection; another connected server still receives it normally. No
-visible tracking code is added to Discord. Other people's replies are forwarded.
-Review replies are an exception to suppressing the webhook: their authenticated
-receipt refreshes the aggregate card in the originating connection, without an
-extra standalone reply. Only that connection's successful card update authorizes
-input cleanup. Cleanup expires after 24 hours and stops after account disconnect.
+A returning GitHub webhook must match a recorded operation, GitHub author ID,
+repository ID, item number/type, and resulting comment ID. The originating Discord
+connection displays the GitHub card quietly and skips the secondary alert. Review
+replies refresh the existing review card. Other connected servers receive the
+normal notification. Input cleanup requires a successful card update in the
+original thread, expires after 24 hours, and stops after account disconnect.
 
 Comment writes have no automatic HTTP POST retry. On a lost response or process
 restart, the worker searches for its signed receipt. If the result stays unknown,
@@ -132,7 +132,7 @@ review's first comment. Removing a bot notification card is not a deletion reque
 for its GitHub source. Discord edits still do not change GitHub comments.
 
 Threadle records its own deletion intent **before** automatic input cleanup so
-the resulting Discord event cannot delete the newly posted GitHub review reply.
+the resulting Discord event cannot delete the newly posted GitHub comment.
 The receipt and deletion queue survive receiver restarts. An uncertain write is
 looked up before retrying; deletion never reposts a comment. Already-missing
 comments are considered complete only after repository/topic access is verified.

@@ -125,21 +125,21 @@ class AccountTests(unittest.TestCase):
 
     def test_github_deletion_removes_the_forwarded_discord_input_once(self):
         payload=self.deletion_case()
-        self.assertTrue(self.bridge.echo(self.binding,'issue_comment',payload))
+        self.assertFalse(self.bridge.echo(self.binding,'issue_comment',payload))
         self.bridge.tick();self.bridge.tick()
         self.assertEqual(self.deleted_inputs,['/channels/7777/messages/8000'])
         self.assertEqual(len(self.writes),1)
-        self.assertTrue(self.bridge.echo(self.binding,'issue_comment',self.echo(self.writes[0]['body'],action='deleted')))
+        self.assertFalse(self.bridge.echo(self.binding,'issue_comment',self.echo(self.writes[0]['body'],action='deleted')))
         self.bridge.tick();self.assertEqual(len(self.deleted_inputs),1)
 
     def test_deletion_uses_known_remote_identity_even_if_marker_was_removed(self):
         payload=self.deletion_case();payload['comment']['body']='Edited on GitHub, without a marker'
-        self.assertTrue(self.bridge.echo(self.binding,'issue_comment',payload));self.bridge.tick()
+        self.assertFalse(self.bridge.echo(self.binding,'issue_comment',payload));self.bridge.tick()
         self.assertEqual(len(self.deleted_inputs),1)
 
     def test_deletion_never_removes_a_locally_edited_discord_input(self):
         payload=self.deletion_case();self.message['content']='New Discord-only content'
-        self.assertTrue(self.bridge.echo(self.binding,'issue_comment',payload));self.bridge.tick()
+        self.assertFalse(self.bridge.echo(self.binding,'issue_comment',payload));self.bridge.tick()
         self.assertEqual(self.deleted_inputs,[])
 
     def test_legacy_deletion_requires_matching_content_and_keeps_body_encrypted(self):
@@ -176,7 +176,7 @@ class AccountTests(unittest.TestCase):
 
     def test_discussion_deletion_is_durable_across_worker_restart(self):
         payload=self.deletion_case('discussion')
-        self.assertTrue(self.bridge.echo(self.binding,'discussion_comment',payload))
+        self.assertFalse(self.bridge.echo(self.binding,'discussion_comment',payload))
         restarted=CommentBridge(self.service,self.accounts,self.clock,lambda service,token:self.github)
         restarted.tick()
         self.assertEqual(self.deleted_inputs,['/channels/7777/messages/8000'])
@@ -186,7 +186,7 @@ class AccountTests(unittest.TestCase):
         other=self.service.registry.get(self.service.registry.add('other',11,'one/repo',101,'app',config(2000)))
         self.assertFalse(self.bridge.echo(other,'issue_comment',copy.deepcopy(payload)))
         self.bridge.tick();self.assertEqual(self.deleted_inputs,[])
-        self.assertTrue(self.bridge.echo(self.binding,'issue_comment',payload));self.bridge.tick()
+        self.assertFalse(self.bridge.echo(self.binding,'issue_comment',payload));self.bridge.tick()
         self.assertEqual(len(self.deleted_inputs),1)
 
     def test_already_deleted_discord_input_finishes_without_retry(self):
@@ -329,19 +329,21 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(self.job()['state'], 'failed')
         self.assertFalse(self.writes)
 
-    def test_early_webhook_matches_persisted_sending_intent_and_stops_echo(self):
+    def test_early_webhook_matches_persisted_sending_intent_for_origin_card(self):
         self.link()
         self.bridge.ingest(self.message)
         original = self.github_call
         def call(method, path, data=None):
             if method == 'POST' and path.endswith('/comments'):
                 self.assertEqual(self.job()['state'], 'sending')
-                self.assertTrue(self.bridge.echo(self.binding, 'issue_comment', self.echo(data['body'])))
+                payload = self.echo(data['body'])
+                self.assertFalse(self.bridge.echo(self.binding, 'issue_comment', payload))
+                self.assertEqual(payload['_bridge_comment_operation'], self.job()['operation'])
             return original(method, path, data)
         self.github.call.side_effect = call
         self.bridge.tick()
         self.assertEqual(self.job()['state'], 'done')
-        self.assertTrue(self.bridge.echo(self.binding, 'issue_comment', self.echo(self.writes[0]['body'])))
+        self.assertFalse(self.bridge.echo(self.binding, 'issue_comment', self.echo(self.writes[0]['body'])))
 
     def test_echo_does_not_hide_unrelated_comments_or_other_server_notifications(self):
         self.link()
@@ -352,6 +354,7 @@ class AccountTests(unittest.TestCase):
         payload = self.echo(body)
         self.assertFalse(self.bridge.echo(other, 'issue_comment', payload))
         self.assertNotIn('threadle-comment:', payload['comment']['body'])
+        self.assertNotIn('_bridge_comment_operation', payload)
         for payload in (self.echo(body.replace('threadle-comment:', 'threadle-comment:f')), self.echo(body, issue={'number': 8}),
                         self.echo(body, comment={'id': 44, 'user': {'id': 92}, 'body': body}),
                         self.echo(body, comment={'id': 45, 'user': {'id': 91}, 'body': body}),
@@ -780,27 +783,6 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(self.accounts.get('55')['login'], 'new-login')
         policy.binding = binding_replace(self.binding, auth='legacy')
         self.assertEqual(policy.prepare('POST', '/channels/7777/messages', data)[0], data)
-
-    def test_echo_is_consumed_by_delivery_before_thread_cards_or_alerts(self):
-        self.link()
-        self.bridge.ingest(self.message)
-        self.bridge.tick()
-        payload = self.echo(self.writes[0]['body'])
-        payload['installation'] = {'id': 101}
-        payload['repository']['full_name'] = 'one/repo'
-        queue = self.service.queue(self.binding)
-        body = json.dumps(payload).encode()
-        signature = 'sha256=' + hmac.new(b'app', body, hashlib.sha256).hexdigest()
-        self.assertEqual(self.service.receive('/github/app-webhook', signature, 'issue_comment', 'a' * 32, body), 202)
-        self.service.dispatch()
-        threads, feed = Mock(), Mock()
-        self.assertTrue(self.service.process(self.binding, threads, feed))
-        threads.deliver.assert_not_called()
-        feed.topic.assert_not_called()
-        self.assertIsNone(queue.next())
-        with queue.connect() as db:
-            self.assertEqual(db.execute('SELECT done,attempts FROM jobs').fetchone(), (1, 0))
-
 
 class AccountWebTests(unittest.TestCase):
     setUp = AccountTests.setUp

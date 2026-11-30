@@ -280,6 +280,13 @@ RELEASES.insert(0, ('v1.0.0-beta.60', 'Discord 멘션 알림 재시도', 'Discor
    'GitHub mention notifications are retried when Discord permission checks temporarily fail.'),
 ]))
 
+RELEASES.insert(0, ('v1.0.0-beta.61', 'Discord 입력을 GitHub 댓글 카드로 정리', 'GitHub cards for forwarded Discord comments', [
+  ('Discord에서 보낸 일반 댓글과 인용 답글은 같은 스레드의 GitHub 댓글 카드로 표시됩니다. 카드 반영 후 Threadle이 텍스트 원본을 자동 정리합니다.',
+   'Ordinary comments and quoted replies from Discord appear as GitHub comment cards in the same thread. Threadle removes the original text message after the card appears.'),
+  ('Discord에서 수정한 원본과 업로드한 파일이 들어 있는 일반 댓글·인용 답글은 보존합니다.',
+   'Locally edited originals and ordinary comments or quoted replies with uploaded files are preserved.'),
+]))
+
 def content(t,admin=False):
     title=t('사이트·관리자 패치노트','Website & administration changelog') if admin else t('Threadle 패치노트','Threadle changelog')
     intro=t('사이트와 운영 관리 화면의 변경 사항입니다.','Changes to the website and operational administration.') if admin else t('Discord에서 사용하는 Threadle의 새 기능과 개선 사항입니다.','New features and improvements to Threadle in Discord.')
