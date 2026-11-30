@@ -1,5 +1,5 @@
 {
-  "version": "v1.0.0-beta.60",
+  "version": "v1.0.0-beta.61",
   "baseline": "2026.11.02.8",
   "files": {
     "demo_web.py": {
@@ -102,7 +102,7 @@
     },
     "changelog.py": {
       "before": "261336f2f039d63348697c8fb4f9f7ec8f25c959ad6f0e2ccd74230f8c208e28",
-      "after": "436a232c338cd0ea3d661e79533d583668b87ce3a104953b9c6420f066b6d835",
+      "after": "250637623622225651051761fa4d1458bcc4f2cb6bdbe2dc49a7011b9aaa6d47",
       "previous": [
         "ce59507c70872a51ef2bbd42a7ee232a5bd4e2692a6b0c8903887594a1e59b90",
         "70c46b09eeacc09189050699f22f47224d0f1b157c741d0f25f9f51bd23af677",
@@ -180,7 +180,8 @@
         "399e9cbb05f4217fda450f37dcd659388f84d1c7dbf046023274ce228059312c",
         "5fbe99331e760939a6ec6aa44e4a1e149192bb509c740006c1371ffb78cc6067",
         "8ccd73ac84bb3f0a5da43f2cb69b1e79608d093d98c2ae5ec5a01818d7cc4a19",
-        "aee1140195e195b330966cb3e67c124222312901953735010733b4a8ca4b04bd"
+        "aee1140195e195b330966cb3e67c124222312901953735010733b4a8ca4b04bd",
+        "436a232c338cd0ea3d661e79533d583668b87ce3a104953b9c6420f066b6d835"
       ]
     },
     "web_assets/preview.js": {
@@ -546,7 +547,7 @@
     },
     "message_edits.py": {
       "before": null,
-      "after": "1dc52fbfebcc0fb028158bb96bee57a54358f4f572caa977d8d8b191e80e1b18",
+      "after": "3be01ff5f6a71e370d59f107aa4513d2ce186d311b20349775e586f4ff1d5657",
       "previous": [
         "1d612525ff927c11820dcb484a5886aee35e9a0ffaf45a452bd88145d0c71760",
         "18f45c4b58079db4e238eac3de0a5145529aa1bc557f61acec22a2e0881bc2a1",
@@ -563,7 +564,8 @@
         "d88c6fa870104e8cde0f20d27b4673a83b6cfe2146e5924c993cfdef8cbc0c72",
         "d8c1cb49399bb0dcec2924ffa7749e21b0ad13b509aaa04f77b4c87c19fa9812",
         "c217e0725cbe3b2d5cc32682e896a59e45d7c04511461e074fb91a964d47111b",
-        "d449b0261ae639b7ecd97f039608f0f65440464b5d7c006b015d07bc2534948a"
+        "d449b0261ae639b7ecd97f039608f0f65440464b5d7c006b015d07bc2534948a",
+        "1dc52fbfebcc0fb028158bb96bee57a54358f4f572caa977d8d8b191e80e1b18"
       ]
     },
     "dnd_notifications.py": {
@@ -719,10 +721,11 @@
     },
     "alert_policy.py": {
       "before": null,
-      "after": "2157cc2a3efb3bf410daaec51d33e32092911542c294a7709e756e34caa1395d",
+      "after": "cb7ec5a8352edc30f3921826021fce1a8da35466c08b3b9cdf1e76d60afe765b",
       "previous": [
         "95fcc7e83ffe61366d58920b21f2ad38799fd98b9abd567b25f5e929fd79a14f",
-        "897f9b77d12f3129ed821a7f61c16afbd5a14f53dbe99417432881842ddf7463"
+        "897f9b77d12f3129ed821a7f61c16afbd5a14f53dbe99417432881842ddf7463",
+        "2157cc2a3efb3bf410daaec51d33e32092911542c294a7709e756e34caa1395d"
       ]
     },
     "legal_consent.py": {
@@ -819,21 +822,23 @@
     },
     "comment_bridge.py": {
       "before": null,
-      "after": "adfee665d31fbf5c1a8737f86aa8342cbb6a948aafd157175c000b8e725122ec",
+      "after": "129d91fb4561f12a209635d2d9c539708ce42242dfa42dd6d130d329783b6bb8",
       "previous": [
         "c2e00f7d6ae336f6b9e8e12dc0658e2c706d5343d192f5bf46ed7565a8ce2035",
         "7637e88ccc8b90a5937507d10affcc317c17d5c34daccfac2e9ac08bf4d63dad",
         "0e774687f43eb60d82cd1f816dd2647559b485da3506de81f33d23dab29569c0",
-        "60909b3db8d03838afce03ee2dfaac659142b5a3b4bd4885ee81cc091ba442b4"
+        "60909b3db8d03838afce03ee2dfaac659142b5a3b4bd4885ee81cc091ba442b4",
+        "adfee665d31fbf5c1a8737f86aa8342cbb6a948aafd157175c000b8e725122ec"
       ]
     },
     "comment_replies.py": {
       "before": null,
-      "after": "2c074676d1939c10610483634344a4fc8d2085f2d550c8d502f38446d01cb4e0",
+      "after": "cddd79c99b4cc89b492bab91e5b801872c7b5440ec7aaee2243caf723f8c830b",
       "previous": [
         "346a9fcde0a378135952cb9450ec013757efad86b6c36d0b1b1228f5cee44ac0",
         "bfab038d62bd2de5ed13dbbf7bc42fd394913de1b6baca21eeb11c4565e51b4c",
-        "ce1d65c526dddbb76c160b16f2018ff8e6620d4a3cefc25e93f9ce8acecf2268"
+        "ce1d65c526dddbb76c160b16f2018ff8e6620d4a3cefc25e93f9ce8acecf2268",
+        "2c074676d1939c10610483634344a4fc8d2085f2d550c8d502f38446d01cb4e0"
       ]
     },
     "connect_auth.py": {

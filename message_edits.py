@@ -264,8 +264,9 @@ class MutableMessages:
             embed=render(embed,obj,language=='en',self.queue,topic,version)
         policy = getattr(threads.api, 'mention_policy', None)
         component_limits = getattr(getattr(policy, 'binding', None), 'auth', None) == 'app'
+        bridge_operation = payload.get('_bridge_comment_operation')
         mention_names = []
-        if payload.get('action') in ('opened', 'created', 'submitted', 'snapshot'):
+        if not bridge_operation and payload.get('action') in ('opened', 'created', 'submitted', 'snapshot'):
             from account_mentions import names
             mention_names = sorted(names(obj.get('body', '')) | set(payload.get('_reply_mentions', ())))
         pages=message_pages(embed, component_limits=component_limits)
@@ -316,7 +317,7 @@ class MutableMessages:
                 if dismissal:continue
                 if isinstance(threads.api, Api) and mention_names:
                     data['_mention_names'] = mention_names
-                silent = (threads.notifications_suppressed() or payload.get('action') == 'edited'
+                silent = (bridge_operation or threads.notifications_suppressed() or payload.get('action') == 'edited'
                           or (current and (not known or not mention_names)))
                 sent=threads.api.call('POST',f'/channels/{thread_id}/messages',dict(data,nonce=nonce(thread_id+":"+receipt),enforce_nonce=True,**({'flags':1<<12} if silent else {})))
             with self.queue.connect() as db:db.execute('INSERT INTO source_pages VALUES(?,?,?,?) ON CONFLICT(source,page) DO UPDATE SET message=excluded.message,media=excluded.media',(source,index,sent['id'],origin))
@@ -352,6 +353,9 @@ class MutableMessages:
                 if sent:
                     threads.remember_delivery(receipt, sent['id'])
         if group=='replace':self.finish_body_group(source,event_key,thread_id)
+        replies = getattr(threads, 'review_replies', None)
+        if bridge_operation and replies is not None and pages:
+            replies.comment_applied(bridge_operation, topic, thread_id, obj.get('id'))
         if closed():threads.api.call('PATCH','/channels/'+thread_id,{'archived':True})
         return thread_id
 

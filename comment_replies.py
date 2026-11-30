@@ -208,13 +208,19 @@ class Replies:
             self.save(job,plan)
             return plan, None
         # Do not trust message_reference snapshots or displayed embed text supplied by a client.
-        value = self.service.discord().call('GET', f"/channels/{job['thread']}/messages/{ref['message_id']}")
-        if str(value.get('id')) != ref['message_id']:
+        discord = self.service.discord()
+        try:
+            value = discord.call('GET', f"/channels/{job['thread']}/messages/{ref['message_id']}")
+        except ApiError as error:
+            if error.status != 404 or not self.service.chat_events.own_delete(job['thread'], ref['message_id']):
+                raise
+            value = None
+        if value is not None and str(value.get('id')) != ref['message_id']:
             raise ConnectError('Discord reply target changed.', 403)
         mode, root, node = 'quote', None, None
         url = None
-        if value.get('author', {}).get('bot'):
-            bot = self.service.discord().call('GET', '/users/@me')
+        if value is not None and value.get('author', {}).get('bot'):
+            bot = discord.call('GET', '/users/@me')
             if not bot.get('bot') or str(value['author'].get('id')) != str(bot.get('id')) or value.get('webhook_id'):
                 raise ConnectError('Reply to a Threadle GitHub card or a forwarded comment.', 403)
             queue = self.service.queue(binding)
@@ -244,16 +250,18 @@ class Replies:
         else:
             # Never copy a member's Discord-only private message into GitHub automatically.
             with self.accounts.db() as db:
-                original = db.execute('SELECT state,remote,url,github,binding,discord FROM comment_outbox WHERE id=?', (ref['message_id'],)).fetchone()
-                inherited = db.execute('SELECT root,node FROM bridge_replies WHERE operation=(SELECT operation FROM comment_outbox WHERE id=?) AND mode=\'review\'', (ref['message_id'],)).fetchone()
-            if (not original or original[4] != binding.id or str(value.get('author', {}).get('id')) != original[5]):
+                original = db.execute("SELECT o.state,o.remote,o.url,o.discord,r.root,r.node FROM comment_outbox o "
+                                      "LEFT JOIN bridge_replies r ON r.operation=o.operation AND r.mode='review' "
+                                      "WHERE o.id=? AND o.binding=? AND o.guild=? AND o.thread=? AND o.topic=?",
+                                      (ref['message_id'], binding.id, job['guild'], job['thread'], job['topic'])).fetchone()
+            if not original or (value is not None and str(value.get('author', {}).get('id')) != original[3]):
                 raise ConnectError('The referenced message has not been shared to GitHub.', 400)
             if original[0] in ('queued', 'sending', 'uncertain'):
                 raise ApiError('GitHub', 429, retry_after=5)
             if original[0] != 'done' or not original[1]:
                 raise ConnectError('The referenced comment was not posted on GitHub.', 400)
-            if inherited:
-                root, node = self.review(api, binding, job, inherited[0], inherited[1])
+            if original[4]:
+                root, node = self.review(api, binding, job, original[4], original[5])
                 mode = 'review'
             else:
                 url = original[2]
@@ -283,7 +291,7 @@ class Replies:
     def cleanup(self):
         with self.accounts.db() as db:
             db.row_factory = __import__('state_db').Row
-            row = db.execute("SELECT o.*,r.node,r.root,r.mode,r.input_hash,r.deleted_body,r.attempts AS cleanup_attempts FROM bridge_replies r JOIN comment_outbox o USING(operation) WHERE r.mode IN ('review','deleted') AND r.applied=1 AND r.cleaned=0 AND o.state='done' AND r.next<=? ORDER BY o.created LIMIT 1", (self.bridge.clock(),)).fetchone()
+            row = db.execute("SELECT o.*,r.mode,r.input_hash,r.deleted_body,r.attempts AS cleanup_attempts FROM bridge_replies r JOIN comment_outbox o USING(operation) WHERE r.mode IN ('review','comment','quote','deleted') AND r.applied=1 AND r.cleaned=0 AND o.state='done' AND r.next<=? ORDER BY o.created LIMIT 1", (self.bridge.clock(),)).fetchone()
             job = dict(row) if row else None
         if not job:
             return
@@ -309,12 +317,14 @@ class Replies:
                     from comment_bridge import MARKER
                     actual=MARKER.sub('',actual).strip()
                     matches=bool(expected) and hmac.compare_digest(actual.encode(),expected.encode())
-                if str(current.get('author', {}).get('id')) != job['discord'] or not matches:
-                    # Never delete an edited input that has not been mirrored to GitHub.
+                keep_files = job['mode'] in ('comment', 'quote') and current.get('attachments')
+                if str(current.get('author', {}).get('id')) != job['discord'] or not matches or keep_files:
+                    # Preserve local edits and uploaded files referenced by GitHub.
                     with self.accounts.db() as db:
                         db.execute('UPDATE bridge_replies SET cleaned=1,deleted_body=NULL WHERE operation=?', (job['operation'],))
                     return
-                self.service.chat_events.intent(job['thread'], job['id'], 'review-reply' if job['mode']=='review' else 'github-deletion')
+                reason = {'review': 'review-reply', 'deleted': 'github-deletion'}.get(job['mode'], 'github-comment-card')
+                self.service.chat_events.intent(job['thread'], job['id'], reason)
                 try:
                     self.service.discord().call('DELETE', f"/channels/{job['thread']}/messages/{job['id']}")
                 except ApiError as problem:
@@ -333,8 +343,8 @@ class Replies:
                 english = binding is not None and binding.config.get('language') == 'en'
                 text = (('The GitHub comment was deleted. Grant Threadle Manage Messages to remove this Discord message too.' if english else
                          'GitHub 댓글이 삭제됐어요. 원본 Discord 메시지도 정리하려면 Threadle에 메시지 관리 권한을 허용해 주세요.') if job['mode']=='deleted' else
-                        ('Your review reply is reflected in the card. Grant Threadle Manage Messages to remove this input automatically.' if english else
-                         '리뷰 답글을 카드에 반영했어요. 입력 메시지를 자동 정리하려면 Threadle에 메시지 관리 권한을 허용해 주세요.'))
+                        ('Your GitHub comment is reflected in the card. Grant Threadle Manage Messages to remove this input automatically.' if english else
+                        'GitHub 댓글을 카드에 반영했어요. 입력 메시지를 자동 정리하려면 Threadle에 메시지 관리 권한을 허용해 주세요.'))
                 try:
                     self.service.discord().call('POST', '/channels/' + job['thread'] + '/messages', {
                         'content': text, 'allowed_mentions': {'parse': [], 'replied_user': False}, 'flags': 4096,
@@ -350,6 +360,15 @@ class Replies:
 class ReviewReplies:
     def __init__(self, replies, binding):
         self.replies, self.binding = replies, binding
+
+    def comment_applied(self, operation, topic, discord_thread, identity):
+        if self.replies.service.registry.get(self.binding.id) != self.binding:
+            return
+        with self.replies.accounts.db() as db:
+            db.execute("UPDATE bridge_replies SET applied=1 WHERE operation=? AND applied=0 AND cleaned=0 AND mode IN ('comment','quote') "
+                       "AND EXISTS(SELECT 1 FROM comment_outbox o WHERE o.operation=bridge_replies.operation "
+                       "AND o.binding=? AND o.topic=? AND o.thread=? AND o.remote=? AND o.state='done')",
+                       (operation, self.binding.id, topic.key, str(discord_thread), str(identity)))
 
     def expect(self, topic, entries, current):
         for event, payload in entries:

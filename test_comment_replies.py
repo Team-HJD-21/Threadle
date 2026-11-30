@@ -26,6 +26,7 @@ class ReplyTests(TestCase):
         self.seq = 9100
         self.forbid_delete = False
         self.lose_patch = False
+        self.lose_post = False
         self.fail_patch = False
         self.reply_comments = []
         self.quote_body = 'Original **GitHub** text.'
@@ -86,6 +87,9 @@ class ReplyTests(TestCase):
             value = dict(copy.deepcopy(data), id=str(self.seq), author={'id': '9000', 'bot': True})
             self.messages[(path.split('/')[2], value['id'])] = value
             self.nonces[key] = value
+            if self.lose_post:
+                self.lose_post = False
+                raise ApiError('Discord', 'network')
             return copy.deepcopy(value)
         if method == 'GET' and path == '/channels/7777':
             return {'id': '7777', 'guild_id': '1000', 'parent_id': '1002', 'type': 11, 'owner_id': '9000', 'name': 'PR #7', 'thread_metadata': {}}
@@ -119,10 +123,12 @@ class ReplyTests(TestCase):
         return result
 
     def send(self, reference='9001', identity='8000', content='My reply', mentions=None):
-        value = dict(self.message, id=identity, content=content, reference={'message_id': reference, 'channel_id': '7777', 'guild_id': '1000', 'type': 0})
+        value = dict(self.message, id=identity, content=content)
+        if reference is not None:
+            value['reference'] = {'message_id': reference, 'channel_id': '7777', 'guild_id': '1000', 'type': 0}
         if mentions is not None:
             value['mentions'] = mentions
-        self.messages[('7777', identity)] = {'id': identity, 'content': content, 'attachments': [], 'author': {'id': '55'}}
+        self.messages[('7777', identity)] = {'id': identity, 'content': content, 'attachments': value['attachments'], 'author': {'id': '55'}}
         self.assertTrue(self.bridge.ingest(value))
         self.bridge.tick()
 
@@ -139,9 +145,17 @@ class ReplyTests(TestCase):
         value['user']['id'] = actor
         payload = {'action': action, 'repository': {'id': 11, 'full_name': 'one/repo'},
                    'installation': {'id': 101}, 'pull_request': self.topic_obj.metadata, 'comment': value}
+        self.process_webhook('pull_request_review_comment', payload, feed, delivery or 'b' * 32)
+
+    def comment_webhook(self, action='created', feed=None, delivery=None):
+        payload = account_fixtures.AccountTests.echo(self, self.writes[0]['body'], action=action)
+        payload.update(installation={'id': 101}, repository={'id': 11, 'full_name': 'one/repo'})
+        self.process_webhook('issue_comment', payload, feed, delivery or 'c' * 32)
+
+    def process_webhook(self, event, payload, feed, delivery):
         body = json.dumps(payload).encode()
         signature = 'sha256=' + hmac.new(b'app', body, hashlib.sha256).hexdigest()
-        self.assertEqual(self.service.receive('/github/app-webhook', signature, 'pull_request_review_comment', delivery or 'b' * 32, body), 202)
+        self.assertEqual(self.service.receive('/github/app-webhook', signature, event, delivery, body), 202)
         self.service.dispatch()
         self.assertTrue(self.service.process(self.binding, self.threads, feed))
 
@@ -158,7 +172,7 @@ class ReplyTests(TestCase):
         self.messages[('7777', '9002')] = {'id': '9002', 'author': {'id': '9000', 'bot': True},
             'embeds': [{'title': 'PR #7 · New comment', 'url': 'https://github.com/one/repo/pull/7#issuecomment-20'}]}
 
-    def test_ordinary_reply_posts_a_markdown_quote_and_keeps_the_input(self):
+    def test_ordinary_reply_posts_a_markdown_quote_and_keeps_the_input_until_the_card(self):
         self.quote_card()
         self.send('9002')
         self.assertEqual(self.writes[0]['path'], '/repos/one/repo/issues/7/comments')
@@ -167,6 +181,70 @@ class ReplyTests(TestCase):
         self.assertIn('\n\nMy reply', self.writes[0]['body'])
         self.assertEqual(self.flags()[0], 'quote')
         self.assertFalse(self.deleted)
+
+    def test_quote_retries_its_card_before_cleanup_and_syncs_github_deletion(self):
+        from alert_policy import should_alert
+        self.quote_card()
+        self.send('9002')
+        self.lose_post = True
+        self.comment_webhook()
+        self.bridge.tick()
+        self.assertEqual(self.flags(), ('quote', 0, 0))
+        self.assertFalse(self.deleted)
+
+        self.retry_webhook()
+        self.assertEqual(self.flags(), ('quote', 1, 0))
+        cards = [m for m in self.messages.values() if any('My reply' in e.get('description', '') for e in m.get('embeds', []))]
+        self.assertEqual(len(cards), 1)
+        self.assertTrue(cards[0]['flags'] & 4096)
+        self.assertNotIn('threadle-comment:', cards[0]['embeds'][0]['description'])
+        self.bridge.tick()
+        self.assertEqual(self.deleted, ['8000'])
+        self.assertFalse(self.bridge.deletions.ingest('1000', '7777', '8000'))
+
+        feed = Mock()
+        self.comment_webhook(feed=feed, delivery='d' * 32)
+        _, event, payload, *_ = feed.topic.call_args.args
+        self.assertFalse(should_alert(event, payload))
+        self.assertEqual(len(self.nonces), 1)
+        self.comment_webhook('deleted', delivery='e' * 32)
+        self.assertEqual(self.deleted, ['8000', cards[0]['id']])
+
+    def test_ordinary_comment_cleanup_keeps_queued_quotes_working(self):
+        self.send(reference=None)
+        self.comment_webhook()
+        self.bridge.tick()
+        self.assertEqual(self.flags(), ('comment', 1, 1))
+        self.assertEqual(self.deleted, ['8000'])
+
+        self.send('8000', identity='8001')
+        self.assertIn('https://github.com/one/repo/pull/7#issuecomment-44', self.writes[-1]['body'])
+
+    def test_mirrored_comment_keeps_original_attachment_uploads(self):
+        self.message['attachments'] = [{'id': '95', 'filename': 'example.png', 'content_type': 'image/png',
+                                        'url': 'https://cdn.discordapp.com/attachments/7777/95/example.png'}]
+        self.send(reference=None)
+        self.comment_webhook()
+        self.bridge.tick()
+        self.assertEqual(self.flags(), ('comment', 1, 1))
+        self.assertFalse(self.deleted)
+        self.assertIn(('7777', '8000'), self.messages)
+
+    def test_mirrored_comment_keeps_locally_edited_input(self):
+        self.send(reference=None)
+        self.comment_webhook()
+        self.messages[('7777', '8000')]['content'] = 'An unsynced Discord edit'
+        self.bridge.tick()
+        self.assertFalse(self.deleted)
+        self.assertEqual(self.flags(), ('comment', 1, 1))
+
+    def test_github_deletion_before_the_create_webhook_prevents_a_card(self):
+        self.send(reference=None)
+        self.comment_webhook('deleted', delivery='e' * 32)
+        self.comment_webhook()
+        self.bridge.tick()
+        self.assertEqual(self.deleted, ['8000'])
+        self.assertFalse(self.nonces)
 
     def test_a_quoted_previous_receipt_does_not_confuse_echo_detection(self):
         self.quote_card()

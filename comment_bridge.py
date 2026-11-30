@@ -161,6 +161,7 @@ class CommentBridge:
 
     def echo(self, binding, event, payload):
         payload.pop('_bridge_review_echo', None)
+        payload.pop('_bridge_comment_operation', None)
         if event in ('issue_comment','discussion_comment') and payload.get('action')=='deleted':
             deleted=self.deleted(binding,event,payload)
             if deleted is not None:return deleted
@@ -182,27 +183,38 @@ class CommentBridge:
                 payload['_bridge_review_echo'] = bool(origin and origin[0] == binding.id)
             # Review replies must reach the aggregate card instead of being swallowed as echoes.
             return False
-        with self.accounts.db() as db:
-            row = db.execute('SELECT binding,github,topic,state,remote FROM comment_outbox WHERE operation=?', (match[1],)).fetchone()
-        number = (payload.get('issue') or payload.get('discussion') or {}).get('number')
-        topic = TOPIC.fullmatch(row[2]) if row else None
+        operation = match[1]
+        obj = payload.get('issue') or payload.get('discussion') or {}
+        kind = 'discussion' if event == 'discussion_comment' else 'pr' if 'pull_request' in obj else 'issue'
         identity = str(comment.get('id', ''))
-        original = self.service.registry.get(row[0]) if row else None
-        if (not row or not topic or not original or original.repo_id != binding.repo_id or
-                int(number or 0) != int(topic[3]) or str(comment.get('user', {}).get('id')) != row[1] or
-                (event == 'discussion_comment') != (topic[2] == 'discussion') or
-                row[4] is not None and row[4] != identity):
-            return False
-        # Remove only our authenticated marker before normal forwarding to OTHER servers.
-        comment['body'] = MARKER.sub('', body)
-        if payload.get('action') != 'created':
-            return False
-        # A valid receipt can arrive after disconnect canceled an uncertain row,
-        # or after a backup restored its pre-send state. Never echo those either.
         with self.accounts.db() as db:
+            db.row_factory = __import__('state_db').Row
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT o.binding,o.github,o.topic,o.state,o.remote,o.discord,o.guild,o.generation,o.created,r.mode,r.input_hash '
+                             'FROM comment_outbox o LEFT JOIN bridge_replies r USING(operation) WHERE o.operation=?', (operation,)).fetchone()
+            topic = TOPIC.fullmatch(row['topic']) if row else None
+            original = self.service.registry.get(row['binding']) if row else None
+            if (not topic or not original or original.repo_id != binding.repo_id or
+                    kind != topic[2] or int(obj.get('number') or 0) != int(topic[3]) or
+                    str((comment.get('user') or {}).get('id')) != row['github'] or not identity.isdigit() or
+                    row['remote'] is not None and row['remote'] != identity):
+                return False
+            comment['body'] = MARKER.sub('', body)
+            if payload.get('action') != 'created':
+                return False
+            origin = row['binding'] == binding.id
+            if row['state'] in ('deleting', 'deleted', 'delete-failed') or row['mode'] == 'deleted':
+                return origin
             db.execute("UPDATE comment_outbox SET state='done',remote=?,url=?,payload=NULL,error=NULL WHERE operation=? AND state<>'done'",
-                       (identity, comment.get('html_url', ''), match[1]))
-        return row[0] == binding.id
+                       (identity, comment.get('html_url', ''), operation))
+        if not origin:
+            return False
+        account = self.accounts.get(row['discord'], row['guild'])
+        if (row['mode'] in ('comment', 'quote') and row['input_hash'] and account and account['comments'] and
+                account['generation'] == row['generation'] and self.clock() - row['created'] <= 86400):
+            payload['_bridge_comment_operation'] = operation
+            return False
+        return True
 
     def deleted(self,binding,event,payload):
         """Queue only the original, authenticated Discord input for deletion."""
@@ -225,10 +237,10 @@ class CommentBridge:
         comment['body']=MARKER.sub('',body)
         if job['binding']!=binding.id:return False  # Other servers retain normal delete handling.
         with self.accounts.db() as db:
-            db.execute("UPDATE comment_outbox SET state='done',remote=?,payload=NULL,error=NULL,notified=1 WHERE operation=?",(identity,job['operation']))
+            db.execute("UPDATE comment_outbox SET state='done',remote=?,payload=NULL,error=NULL,notified=1 WHERE operation=? AND state NOT IN ('deleting','deleted','delete-failed')",(identity,job['operation']))
             db.execute("INSERT OR IGNORE INTO bridge_replies(operation,mode,reference) VALUES(?,'deleted','')",(job['operation'],))
             db.execute("UPDATE bridge_replies SET mode='deleted',applied=1,next=0,deleted_body=COALESCE(deleted_body,?) WHERE operation=? AND cleaned=0",(self.accounts.encode({'body':comment['body'].strip()}),job['operation']))
-        return True
+        return False
 
     def review_receipt(self, binding, number, node, comment, match, webhook=False):
         if not hmac.compare_digest(match[2], self.signature(match[1])):
