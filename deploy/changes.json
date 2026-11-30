@@ -1,5 +1,5 @@
 {
-  "version": "v1.0.0-beta.59",
+  "version": "v1.0.0-beta.60",
   "baseline": "2026.11.02.8",
   "files": {
     "demo_web.py": {
@@ -102,7 +102,7 @@
     },
     "changelog.py": {
       "before": "261336f2f039d63348697c8fb4f9f7ec8f25c959ad6f0e2ccd74230f8c208e28",
-      "after": "aee1140195e195b330966cb3e67c124222312901953735010733b4a8ca4b04bd",
+      "after": "436a232c338cd0ea3d661e79533d583668b87ce3a104953b9c6420f066b6d835",
       "previous": [
         "ce59507c70872a51ef2bbd42a7ee232a5bd4e2692a6b0c8903887594a1e59b90",
         "70c46b09eeacc09189050699f22f47224d0f1b157c741d0f25f9f51bd23af677",
@@ -179,7 +179,8 @@
         "007780e166408a5b33a9cea455a651a76594b43a87c51cd393d36f8fc3ef03d1",
         "399e9cbb05f4217fda450f37dcd659388f84d1c7dbf046023274ce228059312c",
         "5fbe99331e760939a6ec6aa44e4a1e149192bb509c740006c1371ffb78cc6067",
-        "8ccd73ac84bb3f0a5da43f2cb69b1e79608d093d98c2ae5ec5a01818d7cc4a19"
+        "8ccd73ac84bb3f0a5da43f2cb69b1e79608d093d98c2ae5ec5a01818d7cc4a19",
+        "aee1140195e195b330966cb3e67c124222312901953735010733b4a8ca4b04bd"
       ]
     },
     "web_assets/preview.js": {
@@ -807,12 +808,13 @@
     },
     "account_mentions.py": {
       "before": null,
-      "after": "d6a1cee92b1996f953607632e8b7470f142777abdfcf77809981d8287b706fa5",
+      "after": "018dc56271c76d9579560eeefbdb1ce8a59887bbb02acd01c9d261d1530db126",
       "previous": [
         "502892b797073cb5a404e61d208d4d293a2c81fb862b00911dd73baa28fe6a1b",
         "956328bfcd9df73ad91f53a2172ae76ad7675dd8f9a5a2b4070ee47707326381",
         "8fae5035235c6002cf5753ec876c9bf26ba0311e97573dd2a37ac12b2e970177",
-        "fba4e1ac4e58ab901d4398bd7bf7059a5115d203ebe5eec9fd3230f5b8aa764b"
+        "fba4e1ac4e58ab901d4398bd7bf7059a5115d203ebe5eec9fd3230f5b8aa764b",
+        "d6a1cee92b1996f953607632e8b7470f142777abdfcf77809981d8287b706fa5"
       ]
     },
     "comment_bridge.py": {

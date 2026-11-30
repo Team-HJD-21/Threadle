@@ -630,6 +630,23 @@ class AccountTests(unittest.TestCase):
             self.assertFalse(value['allowed_mentions']['users'])
             self.assertNotIn('content', value)
 
+    def test_temporary_discord_lookup_errors_only_retry_unsent_pings(self):
+        self.link()
+        path = '/channels/7777/messages'
+        data = {'embeds': [{'description': '@alice'}], '_mention_names': ['alice']}
+        for status, retry_after in ((429, 30), (403, 30), (503, None), ('network', None)):
+            with self.subTest(status=status):
+                policy = self.policy()
+                failure = ApiError('Discord', status, retry_after=retry_after)
+                self.api.call.side_effect = failure
+                quiet = dict(data, flags=1 << 12)
+                self.assertEqual(policy.prepare('POST', path, quiet), (quiet, None))
+                with self.assertRaises(ApiError) as retry:
+                    policy.prepare('POST', path, data)
+                self.assertIs(retry.exception, failure)
+        policy.remember(('7777', {'55'}))
+        self.assertEqual(policy.prepare('POST', path, data), (data, None))
+
 
     def test_edited_pr_comment_pings_only_new_people_in_its_existing_thread(self):
         import io
@@ -691,9 +708,24 @@ class AccountTests(unittest.TestCase):
 
         original = 'Please check @bob.'
         edited = 'Please check @bob and @alice.'
+
+        def unavailable_roles(method, path, data=None):
+            if method == 'GET' and path == '/guilds/1000/roles':
+                raise ApiError('Discord', 429, retry_after=30)
+            return self.discord_call(method, path, data)
+
         with patch('discord_threads.urlopen', side_effect=respond):
             deliver('created', original)
+            self.api.call.side_effect = unavailable_roles
+            try:
+                with self.assertRaises(ApiError) as failure:
+                    deliver('edit-1', edited, original, 1)
+            finally:
+                self.api.call.side_effect = self.discord_call
+            self.assertEqual(failure.exception.retry_after, 30)
+            self.assertEqual([method for method, _, _ in writes], ['POST', 'PATCH'])
             deliver('edit-1', edited, original, 1)
+            self.assertEqual([method for method, _, _ in writes], ['POST', 'PATCH', 'POST'])
             deliver('edit-1', edited, original, 1)
             deliver('edit-2', edited + ' Thanks!', edited, 2)
             threads.silent_notifications = True
@@ -725,10 +757,11 @@ class AccountTests(unittest.TestCase):
 
     def test_nonmember_hidden_channel_and_recycled_login_never_ping(self):
         self.link()
-        policy = self.policy()
-        self.api.call.side_effect = ApiError('Discord', 404)
-        data = {'embeds': [{'description': '@alice'}]}
-        self.assertEqual(policy.prepare('POST', '/channels/7777/messages', data)[0], data)
+        data = {'embeds': [{'description': '@alice'}], '_mention_names': ['alice']}
+        for status in (403, 404):
+            with self.subTest(status=status):
+                self.api.call.side_effect = ApiError('Discord', status)
+                self.assertEqual(self.policy().prepare('POST', '/channels/7777/messages', data), (data, None))
         self.api.call.side_effect = self.discord_call
         self.profile = {'id': 99, 'login': 'alice'}
         self.assertEqual(self.policy().prepare('POST', '/channels/7777/messages', data)[0], data)
