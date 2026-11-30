@@ -45,7 +45,7 @@ class MentionPolicy:
             for obj in objects:
                 self.names.update(names(obj.get('body', '')))
 
-    def allowed(self, channel, discord, github, login):
+    def allowed(self, channel, discord, *, notify):
         key = channel, discord
         if key in self.cache:
             return self.cache[key]
@@ -64,9 +64,16 @@ class MentionPolicy:
             member = api.call('GET', f'/guilds/{guild}/members/{discord}')
             roles = api.call('GET', f'/guilds/{guild}/roles')
             allowed = str(member.get('user', {}).get('id')) == discord and bool(channel_permissions(guild, member, roles, parent) & (1 << 10))
-        except ApiError:
-            # Mention lookup must not delay or lose the underlying GitHub notification.
-            allowed = False
+        except ApiError as error:
+            status = error.status
+            temporary = (status in (429, 'network')
+                         or (status == 403 and error.retry_after is not None)
+                         or (isinstance(status, int) and status >= 500))
+            if temporary:
+                if notify:
+                    raise
+                # Allow display-only cards to proceed without caching a denial.
+                return False
         self.cache[key] = allowed
         return allowed
 
@@ -114,9 +121,10 @@ class MentionPolicy:
             row = by_identity.get(str(profile.get('id')))
             if row and str(profile.get('login', '')).lower() == login:
                 discord, github, ping = row
-                if self.allowed(channel, discord, github, login):
+                notify = ping and login in fresh and discord not in already_sent
+                if self.allowed(channel, discord, notify=notify):
                     mapping[login] = discord
-                    if ping and login in fresh and discord not in already_sent:
+                    if notify:
                         pings.add(discord)
                     with self.accounts.db() as db:
                         db.execute('UPDATE personal_accounts SET login=? WHERE github=?', (profile['login'], github))

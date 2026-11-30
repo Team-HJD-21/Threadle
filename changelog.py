@@ -275,6 +275,11 @@ RELEASES.insert(0, ('v1.0.0-beta.57', '수정으로 추가한 GitHub 멘션', 'M
    'When a GitHub edit adds a mention, the newly mentioned person gets a notification in the Discord thread.'),
 ]))
 
+RELEASES.insert(0, ('v1.0.0-beta.60', 'Discord 멘션 알림 재시도', 'Discord mention retries', [
+  ('Discord 권한 조회가 일시적으로 실패하면 GitHub 멘션 알림을 다시 시도합니다.',
+   'GitHub mention notifications are retried when Discord permission checks temporarily fail.'),
+]))
+
 def content(t,admin=False):
     title=t('사이트·관리자 패치노트','Website & administration changelog') if admin else t('Threadle 패치노트','Threadle changelog')
     intro=t('사이트와 운영 관리 화면의 변경 사항입니다.','Changes to the website and operational administration.') if admin else t('Discord에서 사용하는 Threadle의 새 기능과 개선 사항입니다.','New features and improvements to Threadle in Discord.')
