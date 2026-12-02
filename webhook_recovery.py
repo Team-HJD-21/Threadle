@@ -1,10 +1,12 @@
 import datetime as dt
 import logging
-from runtime_logging import log_exception
 import re
 import threading
 import time
 from urllib.parse import urlsplit
+
+from discord_threads import ApiError
+from runtime_logging import log_exception
 
 LOG = logging.getLogger('webhook-recovery')
 
@@ -55,21 +57,30 @@ class WebhookRecovery:
                 raise ValueError('Unexpected delivery pagination target')
             path = parsed.path + '?' + parsed.query
         count = 0
+        attempts = 0
         for guid, (_,row) in sorted(candidates.items(),key=lambda entry:entry[1][0]):
+            if attempts >= 100:
+                break
             with self.service.registry.db() as db:
                 if db.execute('SELECT 1 FROM inbox WHERE id=?',('app:'+guid,)).fetchone():
                     continue
                 saved = db.execute('SELECT requested,attempts FROM webhook_recovery WHERE guid=?',(guid,)).fetchone()
                 if saved and self.clock() < saved[0] + min(3600,300 * 2 ** min(saved[1]-1,4)):
                     continue
-            api.call('POST', '/app/hook/deliveries/' + str(row['id']) + '/attempts')
+            attempts += 1
+            try:
+                api.call('POST', '/app/hook/deliveries/' + str(row['id']) + '/attempts')
+            except ApiError as error:
+                if error.status != 404:
+                    raise
+            else:
+                count += 1
             with self.service.registry.db() as db:
                 db.execute('INSERT INTO webhook_recovery VALUES(?,?,1) ON CONFLICT(guid) DO UPDATE SET requested=excluded.requested,attempts=attempts+1',(guid,self.clock()))
-            count += 1
-            if count >= 100:
-                break
         with self.service.registry.db() as db:
             db.execute('DELETE FROM webhook_recovery WHERE requested<?',(cutoff,))
+        if attempts > count:
+            LOG.warning('GitHub returned 404 for %s webhook redelivery requests', attempts - count)
         if count:
             LOG.info('Requested redelivery for %s missed GitHub events',count)
         return count
