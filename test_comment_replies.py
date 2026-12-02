@@ -271,8 +271,18 @@ class ReplyTests(TestCase):
     def test_mirrored_comment_keeps_locally_edited_input(self):
         self.send(reference=None)
         self.comment_webhook()
-        self.messages[('7777', '8000')]['content'] = 'An unsynced Discord edit'
+
+        def edit_during_permission_check(method, path, data=None):
+            if method == 'GET' and path == '/guilds/1000/roles':
+                self.messages[('7777', '8000')]['content'] = 'An unsynced Discord edit'
+            return self.discord_call(method, path, data)
+
+        self.api.call.reset_mock()
+        self.api.call.side_effect = edit_during_permission_check
         self.bridge.tick()
+
+        requests = [call.args[:2] for call in self.api.call.call_args_list]
+        self.assertEqual(requests.count(('GET', '/channels/7777/messages/8000')), 1)
         self.assertFalse(self.deleted)
         self.assertEqual(self.flags(), ('comment', 1, 1))
 

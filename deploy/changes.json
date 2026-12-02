@@ -1,5 +1,5 @@
 {
-  "version": "v1.0.0-beta.62",
+  "version": "v1.0.0-beta.63",
   "baseline": "2026.11.02.8",
   "files": {
     "demo_web.py": {
@@ -354,7 +354,7 @@
     },
     "registry.py": {
       "before": "adfa9743b40023f8e23159262a0e478894d6c7e05a1e24e80348d47bc616b503",
-      "after": "f4d98258a19ecbcd8f931f8343a5f8e257b8ec4e87041572538e9720093e7519",
+      "after": "88b1191c1cd8b6d63e361af284cd2f1d0048cfb22b846a4b9b471621be6a8aa8",
       "previous": [
         "58e3fe261ed4bfb98d927677fa42d139218317c3a037309ccf385c17fba009e6",
         "9f95d3e12f87375c3231487fc7457c95dbd70e922f1eef50232564f6b9d8b63a",
@@ -364,7 +364,8 @@
         "34da97abb0710333d4b26488d84313c69a674ec584c6d291e70ed814e3645c95",
         "07b59a90cbe38f267f9f4864cf3d991bf13245570a6117fce7e081c1c1b2fb8e",
         "32ff1c91267a5cbb720f215b51138610b3d0a9b82192ce76448538ab2e007bd2",
-        "61b7480dd4fe0ffa9fd942fb8062d8cf4b23f57930c69528d7af2aa12272f98f"
+        "61b7480dd4fe0ffa9fd942fb8062d8cf4b23f57930c69528d7af2aa12272f98f",
+        "f4d98258a19ecbcd8f931f8343a5f8e257b8ec4e87041572538e9720093e7519"
       ]
     },
     "workflow_notifications.py": {
@@ -823,24 +824,26 @@
     },
     "comment_bridge.py": {
       "before": null,
-      "after": "129d91fb4561f12a209635d2d9c539708ce42242dfa42dd6d130d329783b6bb8",
+      "after": "92def315e271dc98176d803d1865048237a7e24bc7489f8829c52f7006fd2d12",
       "previous": [
         "c2e00f7d6ae336f6b9e8e12dc0658e2c706d5343d192f5bf46ed7565a8ce2035",
         "7637e88ccc8b90a5937507d10affcc317c17d5c34daccfac2e9ac08bf4d63dad",
         "0e774687f43eb60d82cd1f816dd2647559b485da3506de81f33d23dab29569c0",
         "60909b3db8d03838afce03ee2dfaac659142b5a3b4bd4885ee81cc091ba442b4",
-        "adfee665d31fbf5c1a8737f86aa8342cbb6a948aafd157175c000b8e725122ec"
+        "adfee665d31fbf5c1a8737f86aa8342cbb6a948aafd157175c000b8e725122ec",
+        "129d91fb4561f12a209635d2d9c539708ce42242dfa42dd6d130d329783b6bb8"
       ]
     },
     "comment_replies.py": {
       "before": null,
-      "after": "235580a0e87d94e49403d4b2de79c005a0f72d33543de5202a5509b12d45510d",
+      "after": "18cd16254acd2bdcfd5dd58e90c8d0f6de16e90205340d2020cb62bb368bae3b",
       "previous": [
         "346a9fcde0a378135952cb9450ec013757efad86b6c36d0b1b1228f5cee44ac0",
         "bfab038d62bd2de5ed13dbbf7bc42fd394913de1b6baca21eeb11c4565e51b4c",
         "ce1d65c526dddbb76c160b16f2018ff8e6620d4a3cefc25e93f9ce8acecf2268",
         "2c074676d1939c10610483634344a4fc8d2085f2d550c8d502f38446d01cb4e0",
-        "cddd79c99b4cc89b492bab91e5b801872c7b5440ec7aaee2243caf723f8c830b"
+        "cddd79c99b4cc89b492bab91e5b801872c7b5440ec7aaee2243caf723f8c830b",
+        "235580a0e87d94e49403d4b2de79c005a0f72d33543de5202a5509b12d45510d"
       ]
     },
     "connect_auth.py": {
