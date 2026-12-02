@@ -91,6 +91,18 @@ class ServiceTests(unittest.TestCase):
         with self.service.queue(self.service.registry.get(self.a)).connect() as db:
             self.assertEqual(db.execute('SELECT count(*) FROM jobs').fetchone()[0], 1)
 
+    def test_restart_indexes_an_existing_inbox_and_preserves_arrival_order(self):
+        first, second = 'f' * 32, 'a' * 32
+        with self.service.registry.db() as db:
+            db.execute('DROP INDEX IF EXISTS inbox_pending')
+        self.assertEqual(self.send(delivery=first), 202)
+        self.assertEqual(self.send(delivery=second), 202)
+        restarted = Service(self.root, self.service.env)
+        with restarted.registry.db() as db:
+            index = db.execute("SELECT partial FROM pragma_index_list('inbox') WHERE name='inbox_pending'").fetchone()
+        self.assertEqual(index, (1,))
+        self.assertEqual([row[1] for row in restarted.registry.pending()], [first, second])
+
     def test_disabling_before_dispatch_prevents_delivery(self):
         self.send()
         self.service.registry.disable(self.a)

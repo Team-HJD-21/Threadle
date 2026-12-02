@@ -307,8 +307,7 @@ class Replies:
                     with self.accounts.db() as db:
                         db.execute('UPDATE bridge_replies SET cleaned=1,deleted_body=NULL WHERE operation=?', (job['operation'],))
                     return
-                self.bridge.check_discord(job, binding, target[2])
-                current = self.service.discord().call('GET', f"/channels/{job['thread']}/messages/{job['id']}")
+                current = self.bridge.check_discord(job, binding, target[2])
                 matches=bool(job['input_hash'] and hmac.compare_digest(self.fingerprint(current),job['input_hash']))
                 if not job['input_hash'] and job['mode']=='deleted' and job['deleted_body']:
                     # Legacy successful inputs have no fingerprint. Only remove
@@ -320,7 +319,7 @@ class Replies:
                     actual=MARKER.sub('',actual).strip()
                     matches=bool(expected) and hmac.compare_digest(actual.encode(),expected.encode())
                 keep_files = job['mode'] in ('comment', 'quote') and current.get('attachments')
-                if str(current.get('author', {}).get('id')) != job['discord'] or not matches or keep_files:
+                if not matches or keep_files:
                     # Preserve local edits and uploaded files referenced by GitHub.
                     with self.accounts.db() as db:
                         db.execute('UPDATE bridge_replies SET cleaned=1,deleted_body=NULL WHERE operation=?', (job['operation'],))

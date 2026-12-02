@@ -280,15 +280,15 @@ class CommentBridge:
         if (str(thread.get('guild_id')) != job['guild'] or str(thread.get('parent_id')) != parent or thread.get('type') != 11 or
                 thread.get('thread_metadata', {}).get('locked')):
             raise ConnectError('The connected thread is unavailable.', 403)
-        message = api.call('GET', f"/channels/{job['thread']}/messages/{job['id']}")
-        if str(message.get('author', {}).get('id')) != job['discord'] or message.get('webhook_id') or message.get('author', {}).get('bot'):
-            raise ConnectError('Discord message ownership changed.', 403)
         from connect_auth import channel_permissions
         channel = api.call('GET', '/channels/' + parent)
         roles = api.call('GET', f"/guilds/{job['guild']}/roles")
         permissions = channel_permissions(job['guild'], member, roles, channel)
         if permissions & (1 << 10) == 0 or permissions & (1 << 38) == 0:
             raise ConnectError('You can no longer post in this thread.', 403)
+        message = api.call('GET', f"/channels/{job['thread']}/messages/{job['id']}")
+        if str(message.get('author', {}).get('id')) != job['discord'] or message.get('webhook_id') or message.get('author', {}).get('bot'):
+            raise ConnectError('Discord message ownership changed.', 403)
         return message
 
     def discussion(self, api, binding, number, after=None):
