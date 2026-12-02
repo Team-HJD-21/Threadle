@@ -1,5 +1,5 @@
 {
-  "version": "v1.0.0-beta.63",
+  "version": "v1.0.0-beta.64",
   "baseline": "2026.11.02.8",
   "files": {
     "demo_web.py": {
@@ -102,7 +102,7 @@
     },
     "changelog.py": {
       "before": "261336f2f039d63348697c8fb4f9f7ec8f25c959ad6f0e2ccd74230f8c208e28",
-      "after": "678f87533b770ecbf27a2040b1b04fc02946bbf18c921a840fa1b4f788faf94b",
+      "after": "2bf43c80c5c67150f92955a7a7168da70fcbcf6c8a3cc0dabe7eb363e58cdbf3",
       "previous": [
         "ce59507c70872a51ef2bbd42a7ee232a5bd4e2692a6b0c8903887594a1e59b90",
         "70c46b09eeacc09189050699f22f47224d0f1b157c741d0f25f9f51bd23af677",
@@ -182,7 +182,8 @@
         "8ccd73ac84bb3f0a5da43f2cb69b1e79608d093d98c2ae5ec5a01818d7cc4a19",
         "aee1140195e195b330966cb3e67c124222312901953735010733b4a8ca4b04bd",
         "436a232c338cd0ea3d661e79533d583668b87ce3a104953b9c6420f066b6d835",
-        "250637623622225651051761fa4d1458bcc4f2cb6bdbe2dc49a7011b9aaa6d47"
+        "250637623622225651051761fa4d1458bcc4f2cb6bdbe2dc49a7011b9aaa6d47",
+        "678f87533b770ecbf27a2040b1b04fc02946bbf18c921a840fa1b4f788faf94b"
       ]
     },
     "web_assets/preview.js": {
@@ -378,12 +379,13 @@
     },
     "webhook_recovery.py": {
       "before": null,
-      "after": "7944262933c73f8bbb301afbf181589927f458aca5b2c7d76c9aae89c95ec9f4",
+      "after": "260e826753a46dc2bb9e73e057e99a3c9883924ca84e37f58f6bf5bd009e724d",
       "previous": [
         "de3d3481761df79ae408739e9aa746a76eb3b063a7faca85cf0f9340ec34f63c",
         "d299e4c06752e058eacbb311a928d3200d9500e3b63dfef7270a6a80c7aa36ff",
         "3f87a68351e0af5b6813546ee6e499f471aa0c4ff1340298fe1848fc517b9787",
-        "e1d5628f204596f623a0770bbaa67322ee18466772fa0d8e2bf2f8c50dab1cca"
+        "e1d5628f204596f623a0770bbaa67322ee18466772fa0d8e2bf2f8c50dab1cca",
+        "7944262933c73f8bbb301afbf181589927f458aca5b2c7d76c9aae89c95ec9f4"
       ]
     },
     "channel_layouts.py": {
