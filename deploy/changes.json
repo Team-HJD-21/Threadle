@@ -1,5 +1,5 @@
 {
-  "version": "v1.0.0-beta.64",
+  "version": "v1.0.0-beta.65",
   "baseline": "2026.11.02.8",
   "files": {
     "demo_web.py": {
@@ -102,7 +102,7 @@
     },
     "changelog.py": {
       "before": "261336f2f039d63348697c8fb4f9f7ec8f25c959ad6f0e2ccd74230f8c208e28",
-      "after": "2bf43c80c5c67150f92955a7a7168da70fcbcf6c8a3cc0dabe7eb363e58cdbf3",
+      "after": "e852e92689551b58b926212865336c1e40a30f517eafbec6616058c3820ac4d6",
       "previous": [
         "ce59507c70872a51ef2bbd42a7ee232a5bd4e2692a6b0c8903887594a1e59b90",
         "70c46b09eeacc09189050699f22f47224d0f1b157c741d0f25f9f51bd23af677",
@@ -183,7 +183,8 @@
         "aee1140195e195b330966cb3e67c124222312901953735010733b4a8ca4b04bd",
         "436a232c338cd0ea3d661e79533d583668b87ce3a104953b9c6420f066b6d835",
         "250637623622225651051761fa4d1458bcc4f2cb6bdbe2dc49a7011b9aaa6d47",
-        "678f87533b770ecbf27a2040b1b04fc02946bbf18c921a840fa1b4f788faf94b"
+        "678f87533b770ecbf27a2040b1b04fc02946bbf18c921a840fa1b4f788faf94b",
+        "2bf43c80c5c67150f92955a7a7168da70fcbcf6c8a3cc0dabe7eb363e58cdbf3"
       ]
     },
     "web_assets/preview.js": {
@@ -838,14 +839,15 @@
     },
     "comment_replies.py": {
       "before": null,
-      "after": "18cd16254acd2bdcfd5dd58e90c8d0f6de16e90205340d2020cb62bb368bae3b",
+      "after": "b2a9e1137166fd386f0ea1cc5d6a0b1454f5a23bacc745b4f287870ebd7d9291",
       "previous": [
         "346a9fcde0a378135952cb9450ec013757efad86b6c36d0b1b1228f5cee44ac0",
         "bfab038d62bd2de5ed13dbbf7bc42fd394913de1b6baca21eeb11c4565e51b4c",
         "ce1d65c526dddbb76c160b16f2018ff8e6620d4a3cefc25e93f9ce8acecf2268",
         "2c074676d1939c10610483634344a4fc8d2085f2d550c8d502f38446d01cb4e0",
         "cddd79c99b4cc89b492bab91e5b801872c7b5440ec7aaee2243caf723f8c830b",
-        "235580a0e87d94e49403d4b2de79c005a0f72d33543de5202a5509b12d45510d"
+        "235580a0e87d94e49403d4b2de79c005a0f72d33543de5202a5509b12d45510d",
+        "18cd16254acd2bdcfd5dd58e90c8d0f6de16e90205340d2020cb62bb368bae3b"
       ]
     },
     "connect_auth.py": {

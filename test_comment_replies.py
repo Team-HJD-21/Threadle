@@ -198,6 +198,79 @@ class ReplyTests(TestCase):
         self.assertIn('> Original **GitHub** text.', self.writes[0]['body'])
         self.assertNotIn('Discord card preview', self.writes[0]['body'])
 
+    def split_quote_card(self, source_thread='7777', *, legacy_first=False, **first_page_fields):
+        from notification_layout import message_pages
+        from thread_card_v2 import render, restore
+
+        self.quote_card()
+        embed = self.messages[('7777', '9002')]['embeds'][0]
+        embed['description'] = 'Intro\n![Preview](https://example.com/a.png)\nDiscord continuation'
+        first, continuation = message_pages(embed, component_limits=True)
+        self.assertIn('url', first[0])
+        self.assertNotIn('url', continuation[0])
+        source = 'github-source:' + nonce(self.topic + ':comment:issue_comment:20')
+        first_card = {'id': '9002', 'author': {'id': '9000', 'bot': True}, 'embeds': first} | first_page_fields
+        continuation_card = {'id': '9003', 'author': {'id': '9000', 'bot': True}, 'embeds': continuation}
+        self.messages[('7777', '9002')] = first_card if legacy_first else dict(render(first_card), embeds=[])
+        self.messages[('7777', '9003')] = dict(render(continuation_card), embeds=[])
+        self.assertEqual(restore(self.messages[('7777', '9003')])['embeds'][0]['description'], 'Discord continuation')
+        with self.service.queue(self.binding).connect() as db:
+            db.execute('INSERT INTO message_sources VALUES(?,?,?,?)', (source, source_thread, 1, 'seed'))
+            db.executemany('INSERT INTO source_pages VALUES(?,?,?,?)', [(source, 0, '9002', None), (source, 1, '9003', None)])
+
+    def test_components_v2_continuation_uses_its_first_pages_github_source(self):
+        self.split_quote_card()
+
+        self.send('9003')
+
+        self.assertEqual(self.job()['state'], 'done')
+        self.assertEqual(self.flags()[0], 'quote')
+        self.assertEqual(len(self.writes), 1)
+        self.assertEqual(self.writes[0]['path'], '/repos/one/repo/issues/7/comments')
+        self.assertIn('> [reviewer](https://github.com/one/repo/pull/7#issuecomment-20)', self.writes[0]['body'])
+        self.assertIn('> Original **GitHub** text.', self.writes[0]['body'])
+        self.assertNotIn('Discord continuation', self.writes[0]['body'])
+        self.api.call.assert_any_call('GET', '/channels/7777/messages/9002')
+
+    def test_components_v2_continuation_can_quote_a_legacy_first_page(self):
+        self.split_quote_card(legacy_first=True)
+
+        self.send('9003')
+
+        self.assertEqual(self.job()['state'], 'done')
+        self.assertIn('> [reviewer](https://github.com/one/repo/pull/7#issuecomment-20)', self.writes[0]['body'])
+
+    def test_components_v2_continuation_rejects_source_registered_in_another_thread(self):
+        self.split_quote_card(source_thread='8888')
+
+        self.send('9003')
+
+        self.assertEqual(self.job()['state'], 'failed')
+        self.assertFalse(self.writes)
+        self.assertNotIn(('GET', '/channels/7777/messages/9002'), [call.args[:2] for call in self.api.call.call_args_list])
+
+    def test_components_v2_continuation_rejects_first_page_from_another_bot(self):
+        self.split_quote_card(author={'id': '9999', 'bot': True})
+
+        self.send('9003')
+
+        self.assertEqual(self.job()['state'], 'failed')
+        self.assertFalse(self.writes)
+        self.api.call.assert_any_call('GET', '/channels/7777/messages/9002')
+
+    def test_components_v2_continuation_rejects_multiple_source_mappings(self):
+        self.split_quote_card()
+        source = 'github-source:' + nonce(self.topic + ':comment:issue_comment:21')
+        with self.service.queue(self.binding).connect() as db:
+            db.execute('INSERT INTO message_sources VALUES(?,?,?,?)', (source, '7777', 1, 'seed'))
+            db.execute('INSERT INTO source_pages VALUES(?,?,?,?)', (source, 1, '9003', None))
+
+        self.send('9003')
+
+        self.assertEqual(self.job()['state'], 'failed')
+        self.assertFalse(self.writes)
+        self.assertNotIn(('GET', '/channels/7777/messages/9002'), [call.args[:2] for call in self.api.call.call_args_list])
+
     def test_components_v2_quote_rejects_foreign_or_ambiguous_targets(self):
         from thread_card_v2 import render
 
