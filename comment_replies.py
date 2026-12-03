@@ -236,7 +236,9 @@ class Replies:
             if mode != 'review':
                 from thread_card_v2 import restore
                 value = restore(value, bot['id'])
-                urls = {embed['url'] for embed in value.get('embeds', []) if embed.get('url')}
+                urls = self.card_urls(value)
+                if not urls and len(sources) == 1 and 'message_sources' in tables:
+                    urls = self.continuation_urls(queue, discord, bot['id'], job['thread'], ref['message_id'])
                 if len(urls) != 1:
                     raise ConnectError('The reply target has no unique GitHub source.', 400)
                 url = urls.pop()
@@ -271,6 +273,35 @@ class Replies:
         quote = self.quote(api, binding, job, url) if mode == 'quote' else None
         self.save(job, plan)
         return plan, quote
+
+    @staticmethod
+    def card_urls(message):
+        return {embed['url'] for embed in message.get('embeds', []) if embed.get('url')}
+
+    def continuation_urls(self, queue, discord, bot, thread, message):
+        from thread_card_v2 import restore
+        # Only follow a page recorded for this source in the same connected thread.
+        with queue.connect() as db:
+            pages = db.execute('SELECT target.page, registered.thread, first.message FROM source_pages target '
+                               'LEFT JOIN message_sources registered ON registered.source=target.source '
+                               'LEFT JOIN source_pages first ON first.source=target.source AND first.page=0 '
+                               'WHERE target.message=?', (message,)).fetchall()
+        if len(pages) != 1:
+            return set()
+        page, source_thread, first_id = pages[0]
+        if page <= 0 or source_thread != str(thread) or first_id == message or not snowflake(first_id):
+            return set()
+        try:
+            first = discord.call('GET', f'/channels/{thread}/messages/{first_id}')
+        except ApiError as error:
+            if error.status != 404:
+                raise
+            return set()
+        author = first.get('author', {})
+        if (str(first.get('id')) != first_id or str(first.get('channel_id', thread)) != str(thread) or
+                not author.get('bot') or str(author.get('id')) != str(bot) or first.get('webhook_id')):
+            return set()
+        return self.card_urls(restore(first, bot))
 
     @staticmethod
     def quoted(body, quoted):
