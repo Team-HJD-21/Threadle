@@ -158,6 +158,20 @@ class ReviewConversations:
                 db.executemany('DELETE FROM review_reply_cards WHERE topic=? AND node=? AND comment=?',
                                [(topic.key, node, identity) for identity in identities])
 
+    def stale_reply_cards(self, topic, comments, identities):
+        if not identities:
+            return set()
+        from message_edits import revision
+        stale = set()
+        with self.queue.connect() as db:
+            for identity in identities:
+                source = 'github-source:' + nonce(topic.key + ':' + reply_kind(identity))
+                saved = db.execute('SELECT m.revision FROM message_sources m JOIN source_pages p '
+                                   'ON p.source=m.source AND p.page=0 WHERE m.source=?', (source,)).fetchone()
+                if not saved or revision(comments[identity]) > saved[0]:
+                    stale.add(identity)
+        return stale
+
     def reconcile_deletions(self,topic,entries,current):
         # Comment IDs cannot be reused. Persist an authenticated deletion before
         # rendering so stale snapshots or late create/edit webhooks cannot revive it.
@@ -344,6 +358,8 @@ class ReviewConversations:
                                    [(topic.key, node, identity) for identity in fresh_replies])
                 separate.update(fresh_replies)
             split_changes = updated_replies | fresh_replies.keys()
+            untouched = (separate & current_comments.keys()) - split_changes
+            split_changes.update(self.stale_reply_cards(topic, current_comments, untouched))
             removed = separate & retired
             obj={'html_url':thread['comments'][0].get('url'),
                  'created_at':thread['comments'][0].get('createdAt'),

@@ -832,7 +832,17 @@ class AccountTests(unittest.TestCase):
             self.assertTrue(all(not wire['allowed_mentions'].get('users')
                                 for method, _, wire in writes if method == 'PATCH'))
 
-            snapshot[0]['comments']['nodes'].pop()
+            reply.update(body=edited + ' Recovered change for @carol.', updatedAt='2026-11-05T01:01:00Z')
+            sibling = dict(comment(3, 'Another reply.'), url=topic.url + '#discussion_r3')
+            snapshot[0]['comments']['nodes'].append(sibling)
+            sent_before = sum(method == 'POST' for method, _, _ in writes)
+            deliver('review-sibling', sibling)
+            recovered_id, recovered_body = card_at(reply['url'])
+            self.assertEqual(recovered_id, reply_id)
+            self.assertIn('Recovered change', recovered_body['description'])
+            self.assertEqual(sum(method == 'POST' for method, _, _ in writes), sent_before)
+
+            snapshot[0]['comments']['nodes'].remove(reply)
             deliver('review-delete', reply, 'deleted')
             self.assertNotIn(reply_id, messages)
             self.assertNotIn(reply['url'], card_at(root['url'])[1]['description'])
