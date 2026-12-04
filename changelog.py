@@ -307,9 +307,9 @@ RELEASES.insert(0, ('v1.0.0-beta.66', '리뷰 답글 멘션과 짧은 수정 알
    'New code review replies with mentions notify readers from the reply card. A mention added by an edit appears on one line with a source link.'),
 ]))
 
-RELEASES.insert(0, ('v1.0.0-beta.67', '수신기 상태 파일 복구', 'Receiver state file recovery', [
-  ('Windows에서 상태 키가 일시적으로 잠기거나 사용 불가능하면 읽기를 재시도합니다.',
-   'The receiver retries access when Windows reports a temporarily locked or unavailable state key.'),
+RELEASES.insert(0, ('v1.0.0-beta.67', '알림 처리 복구', 'Notification recovery', [
+  ('Windows에서 저장된 설정을 잠깐 읽을 수 없으면, 알림을 계속 처리할 수 있도록 읽기를 재시도합니다.',
+   'Threadle retries briefly when Windows interrupts access to saved settings, so delivery can continue.'),
 ]))
 
 def content(t,admin=False):
