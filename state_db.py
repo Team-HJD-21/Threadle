@@ -3,9 +3,11 @@ from contextlib import closing
 import hashlib
 import hmac
 import json
+import logging
 from pathlib import Path
 import sqlite3 as plain
 import sys
+import time
 from urllib.parse import unquote, urlsplit
 
 POLICY = 'state-encryption.json'
@@ -16,6 +18,8 @@ OperationalError = plain.OperationalError
 IntegrityError = plain.IntegrityError
 DatabaseError = plain.DatabaseError
 Row = plain.Row
+LOG = logging.getLogger('state-db')
+TRANSIENT_KEY_ERRORS = {21, 32, 33, 170}  # Not ready, sharing/lock violation, busy.
 
 
 class StorageError(RuntimeError):
@@ -87,22 +91,35 @@ def key_root(path):
 
 
 def load_key(root):
-    from state_encryption import unprotect
+    from state_encryption import KeyProtectionError, unprotect
     root = Path(root).absolute()
     use_vendor(root)
     policy_path, key_path = root / POLICY, root / KEY_FILE
     if any(linked(p) for p in (root, policy_path, key_path.parent, key_path)):
         raise StorageError('Linked encryption key rejected')
-    try:
-        policy = json.loads(policy_path.read_text('utf-8'))
-        if policy.get('format') != 1 or policy.get('cipher') != 'sqlcipher4' or policy.get('state') != 'ready':
-            raise ValueError()
-        key = unprotect(key_path.read_bytes())
-        if len(key) != 32 or not hmac.compare_digest(hashlib.sha256(key).hexdigest(), policy['key_id']):
-            raise ValueError()
-        return key
-    except Exception:
-        raise StorageError('State encryption key is missing, unavailable, or invalid; state was not replaced') from None
+    for delay in (0.1, 0.25, None):
+        stage = 'policy-read'
+        try:
+            policy_text = policy_path.read_text('utf-8')
+            stage = 'policy-validation'
+            policy = json.loads(policy_text)
+            if policy.get('format') != 1 or policy.get('cipher') != 'sqlcipher4' or policy.get('state') != 'ready':
+                raise ValueError()
+            stage = 'key-read'
+            protected = key_path.read_bytes()
+            stage = 'windows-unprotect'
+            key = unprotect(protected)
+            stage = 'key-validation'
+            if len(key) != 32 or not hmac.compare_digest(hashlib.sha256(key).hexdigest(), policy['key_id']):
+                raise ValueError()
+            return key
+        except Exception as error:
+            code = getattr(error, 'winerror', None) if isinstance(error, (KeyProtectionError, OSError)) else None
+            if delay is not None and code in TRANSIENT_KEY_ERRORS:
+                time.sleep(delay)
+                continue
+            LOG.error('State key open failed stage=%s windows_error=%s', stage, code)
+            raise StorageError('State encryption key is missing, unavailable, or invalid; state was not replaced') from None
 
 
 def raw_connect(database, key=None, **kwargs):

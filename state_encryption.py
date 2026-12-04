@@ -2,6 +2,7 @@
 import argparse
 import base64
 from contextlib import closing
+from functools import cache
 import ctypes
 import hashlib
 import json
@@ -19,6 +20,17 @@ LIVE = ('connections.sqlite3', 'channel-layouts.sqlite3', 'repository-files.sqli
         'queue.sqlite3', 'connect.sqlite3', 'admin-updates/updates.sqlite3')
 
 
+class KeyProtectionError(state_db.StorageError):
+    def __init__(self, winerror):
+        super().__init__('Windows could not protect or unlock the state key')
+        self.winerror = winerror
+
+
+@cache
+def dpapi():
+    return ctypes.WinDLL('crypt32', use_last_error=True)
+
+
 def crypt(data, decrypt=False):
     if os.name != 'nt':
         raise state_db.StorageError('State key protection requires Windows DPAPI')
@@ -28,10 +40,11 @@ def crypt(data, decrypt=False):
     buffer = ctypes.create_string_buffer(data)
     source = Blob(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_ubyte)))
     output = Blob()
-    operation = ctypes.windll.crypt32.CryptUnprotectData if decrypt else ctypes.windll.crypt32.CryptProtectData
+    operation = dpapi().CryptUnprotectData if decrypt else dpapi().CryptProtectData
     flags = 1 if decrypt else 5  # No UI; new keys are bound to this Windows machine.
+    ctypes.set_last_error(0)
     if not operation(ctypes.byref(source), None, None, None, None, flags, ctypes.byref(output)):
-        raise state_db.StorageError('Windows could not protect or unlock the state key')
+        raise KeyProtectionError(ctypes.get_last_error())
     try:
         return ctypes.string_at(output.data, output.size)
     finally:

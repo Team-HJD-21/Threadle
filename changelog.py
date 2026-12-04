@@ -307,6 +307,11 @@ RELEASES.insert(0, ('v1.0.0-beta.66', '리뷰 답글 멘션과 짧은 수정 알
    'New code review replies with mentions notify readers from the reply card. A mention added by an edit appears on one line with a source link.'),
 ]))
 
+RELEASES.insert(0, ('v1.0.0-beta.67', '알림 처리 복구', 'Notification recovery', [
+  ('Windows에서 저장된 설정을 잠깐 읽을 수 없으면, 알림을 계속 처리할 수 있도록 읽기를 재시도합니다.',
+   'Threadle retries briefly when Windows interrupts access to saved settings, so delivery can continue.'),
+]))
+
 def content(t,admin=False):
     title=t('사이트·관리자 패치노트','Website & administration changelog') if admin else t('Threadle 패치노트','Threadle changelog')
     intro=t('사이트와 운영 관리 화면의 변경 사항입니다.','Changes to the website and operational administration.') if admin else t('Discord에서 사용하는 Threadle의 새 기능과 개선 사항입니다.','New features and improvements to Threadle in Discord.')

@@ -1,4 +1,5 @@
 from contextlib import closing
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,9 +10,46 @@ from unittest.mock import patch
 
 import state_db
 from service import Service
-from state_encryption import migrate, rollback, finalize, export, export_recovery, import_recovery
+from state_encryption import KeyProtectionError, migrate, rollback, finalize, export, export_recovery, import_recovery
 from state_backups import create, verify, restore_check
 from test_service import config
+
+
+class KeyOpenTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.key = b'x' * 32
+        policy = {'format': 1, 'cipher': 'sqlcipher4', 'state': 'ready',
+                  'key_id': hashlib.sha256(self.key).hexdigest()}
+        (self.root / state_db.POLICY).write_text(json.dumps(policy), encoding='utf-8')
+        self.blob = self.root / state_db.KEY_FILE
+        self.blob.parent.mkdir()
+        self.blob.write_bytes(b'fixture protected key')
+
+    def test_transient_key_error_is_retried_with_a_limit(self):
+        with patch('state_encryption.unprotect', side_effect=[KeyProtectionError(21), self.key]) as unlock, \
+                patch('state_db.time.sleep') as sleep:
+            self.assertEqual(state_db.load_key(self.root), self.key)
+        self.assertEqual(unlock.call_count, 2)
+        sleep.assert_called_once_with(0.1)
+
+    def test_terminal_failures_log_only_stage_and_code_without_replacing_key(self):
+        for failure, retries, stage, code in (
+            (KeyProtectionError(32), 2, 'windows-unprotect', '32'),
+            (KeyProtectionError(5), 0, 'windows-unprotect', '5'),
+            (b'wrong-key', 0, 'key-validation', 'None'),
+        ):
+            with self.subTest(code=code, stage=stage):
+                args = {'side_effect': failure} if isinstance(failure, Exception) else {'return_value': failure}
+                with patch('state_encryption.unprotect', **args) as unlock, patch('state_db.time.sleep') as sleep, \
+                        self.assertLogs('state-db', level='ERROR') as logs, self.assertRaises(state_db.StorageError):
+                    state_db.load_key(self.root)
+                self.assertEqual(logs.output, [f'ERROR:state-db:State key open failed stage={stage} windows_error={code}'])
+                self.assertEqual(unlock.call_count, retries + 1)
+                self.assertEqual(sleep.call_count, retries)
+                self.assertEqual(self.blob.read_bytes(), b'fixture protected key')
 
 
 @unittest.skipUnless(os.name == 'nt', 'Production key protection uses Windows DPAPI')
