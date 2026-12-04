@@ -6,10 +6,12 @@ V2 = 1 << 15
 CONTAINER_BASE = 16000
 CARD_STRIDE = 100
 TEXT, SECTION, THUMBNAIL, GALLERY, CONTAINER = 10, 9, 11, 12, 17
+MENTION_LINE = CONTAINER_BASE - 1
 TITLE, AUTHOR, BODY, FOOTER, TIME, IMAGE, ACCESSORY, THUMB, SOURCE = range(1, 10)
 FIELD_BASE = 20
 SAFE_LINK = re.compile(r'https://[^\s<>]+$')
 DATE = re.compile(r'<t:(\d+):f>$')
+MENTION_SOURCE = re.compile(r' · \[[^\]]+\]\(<(https://[^\s<>]+)>\)$')
 
 
 def card_text(content, identity):
@@ -77,10 +79,16 @@ def fits(cards):
 
 
 def render(data):
-    cards = components(data['embeds'])
-    if not fits(cards):
-        return None
-    rendered = {key: value for key, value in data.items() if key not in ('embeds', 'content')}
+    if data.get('_mention_only'):
+        line = data['embeds'][0]['description']
+        if len(line) > 2000:
+            return None
+        cards = [card_text(line, MENTION_LINE)]
+    else:
+        cards = components(data['embeds'])
+        if not fits(cards):
+            return None
+    rendered = {key: value for key, value in data.items() if key not in ('embeds', 'content', '_mention_only')}
     rendered['flags'] = data.get('flags', 0) | V2
     rendered['components'] = cards
     return rendered
@@ -95,6 +103,11 @@ def restore(message, owner=None):
     if owner is not None and str(message.get('author', {}).get('id')) != str(owner):
         return message
     cards = message.get('components') or []
+    if len(cards) == 1 and cards[0].get('type') == TEXT and cards[0].get('id') == MENTION_LINE:
+        line = cards[0].get('content', '')
+        match = MENTION_SOURCE.search(line)
+        if match:
+            return dict(message, embeds=[{'description': line, 'url': match[1]}])
     if not cards or any(
         card.get('type') != CONTAINER or card.get('id') != CONTAINER_BASE + CARD_STRIDE * index
         for index, card in enumerate(cards)

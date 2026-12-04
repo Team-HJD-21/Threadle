@@ -68,6 +68,10 @@ def snapshot(github,topic):
 def source_kind(root):return 'comment:pull_request_review_comment:'+str(root)
 
 
+def reply_kind(identity):
+    return 'review-reply:' + identity
+
+
 def created_order(thread):
     root=thread['comments'][0]
     try:
@@ -98,7 +102,17 @@ def review_label(review):
     return '['+label+']('+review['url']+')' if review.get('url') else label
 
 
-def render(topic,thread):
+def comment_text(comment, body):
+    author = (comment.get('author') or {}).get('login', 'GitHub').replace('*', '\\*')
+    try:
+        stamp = int(dt.datetime.fromisoformat(comment['createdAt'].replace('Z', '+00:00')).timestamp())
+        when = f' · <t:{stamp}:s>'
+    except (KeyError, TypeError, ValueError, OverflowError):
+        when = ''
+    return f'**{author}**{when}\n{body}'
+
+
+def render(topic,thread,separate=(),language='ko'):
     comments=thread['comments'];root=comments[0]
     location=thread.get('path') or ''
     line=thread.get('line')
@@ -114,12 +128,11 @@ def render(topic,thread):
     elif location:header+='\n\n`'+location.replace('`','ˋ')+'`'
     conversation=[]
     for comment in comments:
-        author=(comment.get('author') or {}).get('login','GitHub').replace('*','\\*')
-        try:
-            stamp=int(dt.datetime.fromisoformat(comment['createdAt'].replace('Z','+00:00')).timestamp())
-            when=' · <t:'+str(stamp)+':s>'
-        except (KeyError,TypeError,ValueError,OverflowError):when=''
-        conversation.append('**'+author+'**'+when+'\n'+(comment.get('body') or ''))
+        body = comment.get('body') or ''
+        if str(comment['databaseId']) in separate:
+            label = 'View reply' if language == 'en' else '답글 보기'
+            body = f'[{label}](<{comment["url"]}>)'
+        conversation.append(comment_text(comment, body))
     return {'title':f'PR #{topic.number} · Review thread','url':root.get('url') or topic.url,
             'description':header+'\n\n'+'\n\n────\n\n'.join(conversation),
             'color':GREEN if thread['isResolved'] else RED}
@@ -135,6 +148,15 @@ class ReviewConversations:
             db.execute('CREATE TABLE IF NOT EXISTS review_parent_authors(topic TEXT NOT NULL,review TEXT NOT NULL,login TEXT NOT NULL,PRIMARY KEY(topic,review))')
             db.execute('CREATE TABLE IF NOT EXISTS review_batch_ready(topic TEXT NOT NULL,review TEXT NOT NULL,PRIMARY KEY(topic,review))')
             db.execute('CREATE TABLE IF NOT EXISTS review_deleted_comments(topic TEXT NOT NULL,comment TEXT NOT NULL,PRIMARY KEY(topic,comment))')
+            db.execute('CREATE TABLE IF NOT EXISTS review_reply_cards(topic TEXT NOT NULL,node TEXT NOT NULL,comment TEXT NOT NULL,PRIMARY KEY(topic,node,comment))')
+
+    def remove_reply_cards(self, mutable, topic, node, identities):
+        for identity in sorted(identities):
+            mutable.delete(topic, reply_kind(identity), {})
+        if identities:
+            with self.queue.connect() as db:
+                db.executemany('DELETE FROM review_reply_cards WHERE topic=? AND node=? AND comment=?',
+                               [(topic.key, node, identity) for identity in identities])
 
     def reconcile_deletions(self,topic,entries,current):
         # Comment IDs cannot be reused. Persist an authenticated deletion before
@@ -227,6 +249,9 @@ class ReviewConversations:
         with self.queue.connect() as db:
             roots=dict(db.execute('SELECT node,root FROM review_conversations WHERE topic=?',(topic.key,)))
             members=dict(db.execute('SELECT comment,node FROM review_members WHERE topic=?',(topic.key,)))
+            reply_cards = {}
+            for node, identity in db.execute('SELECT node,comment FROM review_reply_cards WHERE topic=?', (topic.key,)):
+                reply_cards.setdefault(node, set()).add(identity)
         by_id={t['id']:t for t in current};targets=set();new_targets=set();deleted=[]
         for thread in current:
             if not thread['comments']:continue
@@ -256,6 +281,7 @@ class ReviewConversations:
             db.executemany('INSERT OR REPLACE INTO review_members VALUES(?,?,?)',[(topic.key,comment,node) for comment,node in members.items()])
         batches=self.expand_review(topic,current,targets,new_targets,entries)
         policy=getattr(self.threads.api,'mention_policy',None)
+        app_mentions = getattr(getattr(policy, 'binding', None), 'auth', None) == 'app'
         if policy is not None:
             from account_mentions import names
             for node in new_targets:
@@ -265,8 +291,10 @@ class ReviewConversations:
         order=lambda node:created_order(by_id[node]) if node in by_id and by_id[node]['comments'] else (float('-inf'),int(roots[node]))
         for node in sorted(targets,key=order):
             root=roots[node];kind=source_kind(root);thread=by_id.get(node)
+            separate = reply_cards.get(node, set())
             if root in retired or not thread or not thread['comments']:
                 mutable.delete(topic,kind,{})
+                self.remove_reply_cards(mutable, topic, node, separate)
                 continue
             reply_context=getattr(self.threads,'review_replies',None)
             if reply_context is not None:thread=reply_context.clean(topic,thread)
@@ -279,35 +307,66 @@ class ReviewConversations:
             version=dt.datetime.now(dt.timezone.utc).timestamp()
             if previous:version=max(version,previous[0]+0.001)
             from account_mentions import added_names, names
-            reply_mentions = set()
+            current_comments = {str(comment['databaseId']): comment for comment in thread['comments']}
+            fresh_replies = {}
+            updated_replies = set()
+            root_mentions = set()
             edited_mentions = set()
             reply_url = None
             for kind_event, entry in entries:
                 if kind_event != 'pull_request_review_comment' or entry.get('action') not in ('created', 'edited'):
                     continue
                 comment = entry.get('comment') or {}
-                if members.get(str(comment.get('id'))) != node:
+                identity = str(comment.get('id'))
+                current_comment = current_comments.get(identity)
+                if not current_comment or members.get(identity) != node:
                     continue
+                current_names = names(current_comment.get('body'))
                 if entry['action'] == 'created':
-                    found = names(comment.get('body', ''))
-                    reply_mentions.update(found)
-                else:
-                    found = added_names(entry, comment.get('body', ''))
-                    current_body = next((row.get('body') for row in thread['comments']
-                                         if str(row['databaseId']) == str(comment.get('id'))), None)
-                    found.intersection_update(names(current_body))
-                    edited_mentions.update(found)
+                    found = names(comment.get('body')) & current_names
+                    if identity == root:
+                        root_mentions.update(found)
+                    elif (app_mentions and found and current_comment.get('replyTo') and current_comment.get('url')
+                          and not entry.get('_bridge_review_echo')):
+                        fresh_replies[identity] = found
+                    continue
+                if identity in separate:
+                    updated_replies.add(identity)
+                found = added_names(entry, comment.get('body', '')) & current_names
+                edited_mentions.update(found)
                 if found:
-                    reply_url = comment.get('html_url') or reply_url
+                    reply_url = current_comment.get('url') or reply_url
+            if str((thread['comments'][0].get('review') or {}).get('databaseId')) in batches:
+                root_mentions.update(names(thread['comments'][0].get('body')))
+            if fresh_replies:
+                with self.queue.connect() as db:
+                    db.executemany('INSERT OR IGNORE INTO review_reply_cards VALUES(?,?,?)',
+                                   [(topic.key, node, identity) for identity in fresh_replies])
+                separate.update(fresh_replies)
+            split_changes = updated_replies | fresh_replies.keys()
+            removed = separate & retired
             obj={'html_url':thread['comments'][0].get('url'),
                  'created_at':thread['comments'][0].get('createdAt'),
                  'updated_at':dt.datetime.fromtimestamp(version,dt.timezone.utc).isoformat()}
-            rendered=render(topic,thread)
+            rendered=render(topic,thread,separate,language)
             fingerprint=nonce(rendered['description']+str(rendered['color']))
             delivered=mutable.update(topic,kind,obj,'threadle_review_conversation',{'action':'snapshot' if node in new_targets else 'edited',
-                                       '_reply_mentions': sorted(reply_mentions), '_edited_mentions': sorted(edited_mentions),
+                                       '_new_mentions': sorted(root_mentions), '_edited_mentions': sorted(edited_mentions),
                                        '_reply_url': reply_url},
-                                     event_key+':conversation:'+node+':'+fingerprint,rendered,closed,language)
+                                     event_key+':conversation:'+node+':'+fingerprint,rendered,(lambda:False) if split_changes else closed,language)
+            for identity, comment in current_comments.items():
+                if identity not in split_changes:
+                    continue
+                title = f'PR #{topic.number} · ' + ('Code review reply' if language == 'en' else '코드 리뷰 답글')
+                reply = {'title': title, 'url': comment['url'], 'description': comment_text(comment, comment.get('body') or '')}
+                # The dedicated source recovers by its own marker, including when an old notice linked to the same reply.
+                payload = {'action': 'created' if identity in fresh_replies else 'edited',
+                           '_new_mentions': sorted(fresh_replies.get(identity, ()))}
+                mutable.update(topic,reply_kind(identity),comment,'threadle_review_reply',payload,
+                               event_key+':review-reply:'+identity,reply,lambda:False,language)
+            if split_changes and delivered and closed():
+                self.threads.api.call('PATCH','/channels/'+delivered,{'archived':True})
+            self.remove_reply_cards(mutable, topic, node, removed)
             if delivered is not None and reply_context is not None:reply_context.applied(topic,thread,delivered)
             # Older versions sent replies separately. Remove only those owned reply cards.
             for comment in thread['comments']:

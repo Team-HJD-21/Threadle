@@ -66,7 +66,6 @@ class Api:
         use_components = False
         if self.service == 'Discord' and isinstance(data, dict):
             data = dict(data)
-            data.pop('_mention_only', None)
             use_components = data.pop('_thread_card_v2', False)
             data.pop('_mention_names', None)
             if use_components:
@@ -75,6 +74,7 @@ class Api:
                 if card is None:
                     raise ValueError('Thread card exceeds the Discord Components V2 limits')
                 data = card
+            data.pop('_mention_only', None)
         if isinstance(data, dict) and data.get('_files'):
             if self.service != 'Discord' or not ((method == 'POST' and re.fullmatch(r'/channels/\d+/messages', path)) or (method == 'PATCH' and re.fullmatch(r'/channels/\d+/messages/\d+', path))):
                 raise ValueError('Attachments are only supported for Discord channel messages')
