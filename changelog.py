@@ -307,6 +307,11 @@ RELEASES.insert(0, ('v1.0.0-beta.66', '리뷰 답글 멘션과 짧은 수정 알
    'New code review replies with mentions notify readers from the reply card. A mention added by an edit appears on one line with a source link.'),
 ]))
 
+RELEASES.insert(0, ('v1.0.0-beta.67', '수신기 상태 파일 복구', 'Receiver state file recovery', [
+  ('Windows에서 상태 키가 일시적으로 잠기거나 사용 불가능하면 읽기를 재시도합니다.',
+   'The receiver retries access when Windows reports a temporarily locked or unavailable state key.'),
+]))
+
 def content(t,admin=False):
     title=t('사이트·관리자 패치노트','Website & administration changelog') if admin else t('Threadle 패치노트','Threadle changelog')
     intro=t('사이트와 운영 관리 화면의 변경 사항입니다.','Changes to the website and operational administration.') if admin else t('Discord에서 사용하는 Threadle의 새 기능과 개선 사항입니다.','New features and improvements to Threadle in Discord.')
