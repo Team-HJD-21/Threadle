@@ -302,6 +302,11 @@ RELEASES.insert(0, ('v1.0.0-beta.65', '여러 장으로 나뉜 카드에 답장'
    'Replies to later parts of Threadle cards split by images or long text can quote the same GitHub source.'),
 ]))
 
+RELEASES.insert(0, ('v1.0.0-beta.66', '리뷰 답글 멘션과 짧은 수정 알림', 'Review reply mentions and shorter edit alerts', [
+  ('멘션이 담긴 새 코드 리뷰 답글은 본문 카드에서 알림을 보냅니다. 글 수정으로 추가된 멘션은 원문 링크와 함께 한 줄로 보냅니다.',
+   'New code review replies with mentions notify readers from the reply card. A mention added by an edit appears on one line with a source link.'),
+]))
+
 def content(t,admin=False):
     title=t('사이트·관리자 패치노트','Website & administration changelog') if admin else t('Threadle 패치노트','Threadle changelog')
     intro=t('사이트와 운영 관리 화면의 변경 사항입니다.','Changes to the website and operational administration.') if admin else t('Discord에서 사용하는 Threadle의 새 기능과 개선 사항입니다.','New features and improvements to Threadle in Discord.')

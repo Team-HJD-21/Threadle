@@ -268,7 +268,7 @@ class MutableMessages:
         mention_names = []
         if not bridge_operation and payload.get('action') in ('opened', 'created', 'submitted', 'snapshot'):
             from account_mentions import names
-            mention_names = sorted(names(obj.get('body', '')) | set(payload.get('_reply_mentions', ())))
+            mention_names = sorted(payload.get('_new_mentions', names(obj.get('body', ''))))
         pages=message_pages(embed, component_limits=component_limits)
         group=self.body_group(source,event_key,pages,thread_id,payload.get('_regroup',False)) if kind=='body' else None
         if group=='complete':
@@ -333,17 +333,13 @@ class MutableMessages:
             with self.queue.connect() as db:db.execute('DELETE FROM source_pages WHERE source=? AND page=?',(source,page))
         from account_mentions import MAX_RECIPIENTS, added_names
         edited_mentions = added_names(payload, obj.get('body', '')) | set(payload.get('_edited_mentions', ()))
-        reply_mentions = set(payload.get('_reply_mentions', ()))
-        notice_mentions = sorted(edited_mentions | reply_mentions)[:MAX_RECIPIENTS]
+        notice_mentions = sorted(edited_mentions)[:MAX_RECIPIENTS]
         if notice_mentions and isinstance(threads.api, Api) and not threads.notifications_suppressed():
-            # Message edits do not send a ping. Post a card in the same thread
-            # for recipients who did not receive a mention on a new source card.
-            title = ('GitHub에서 새로 멘션됨' if language != 'en' else 'New GitHub mention') if edited_mentions else (
-                '새 코드 리뷰 답글' if language != 'en' else 'New code review reply')
-            notice = {'title': title, 'description': ' '.join('@' + login for login in notice_mentions),
-                      'url': payload.get('_reply_url') or obj.get('html_url') or topic.url}
-            suffix = ':reply-mentions' if reply_mentions else ':edited-mentions'
-            receipt = 'github-event:' + nonce(topic.key + ':' + event_key + suffix)
+            source_url = payload.get('_reply_url') or obj.get('html_url') or topic.url
+            label = 'View on GitHub' if language == 'en' else 'GitHub 원문'
+            notice = {'description': ' '.join('@' + login for login in notice_mentions)
+                      + f' · [{label}](<{source_url}>)', 'url': source_url}
+            receipt = 'github-event:' + nonce(topic.key + ':' + event_key + ':edited-mentions')
             if not threads.delivered(thread_id, receipt):
                 notice['footer'] = {'text': receipt}
                 sent = threads.api.call('POST', f'/channels/{thread_id}/messages',

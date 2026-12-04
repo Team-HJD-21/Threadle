@@ -1,5 +1,5 @@
 {
-  "version": "v1.0.0-beta.65",
+  "version": "v1.0.0-beta.66",
   "baseline": "2026.11.02.8",
   "files": {
     "demo_web.py": {
@@ -102,7 +102,7 @@
     },
     "changelog.py": {
       "before": "261336f2f039d63348697c8fb4f9f7ec8f25c959ad6f0e2ccd74230f8c208e28",
-      "after": "e852e92689551b58b926212865336c1e40a30f517eafbec6616058c3820ac4d6",
+      "after": "cc51e57131b6cbb1ec0e1045aa0fbdbf50554217f0778f6c8d431e082c5773af",
       "previous": [
         "ce59507c70872a51ef2bbd42a7ee232a5bd4e2692a6b0c8903887594a1e59b90",
         "70c46b09eeacc09189050699f22f47224d0f1b157c741d0f25f9f51bd23af677",
@@ -184,7 +184,8 @@
         "436a232c338cd0ea3d661e79533d583668b87ce3a104953b9c6420f066b6d835",
         "250637623622225651051761fa4d1458bcc4f2cb6bdbe2dc49a7011b9aaa6d47",
         "678f87533b770ecbf27a2040b1b04fc02946bbf18c921a840fa1b4f788faf94b",
-        "2bf43c80c5c67150f92955a7a7168da70fcbcf6c8a3cc0dabe7eb363e58cdbf3"
+        "2bf43c80c5c67150f92955a7a7168da70fcbcf6c8a3cc0dabe7eb363e58cdbf3",
+        "e852e92689551b58b926212865336c1e40a30f517eafbec6616058c3820ac4d6"
       ]
     },
     "web_assets/preview.js": {
@@ -262,7 +263,7 @@
     },
     "discord_threads.py": {
       "before": "0b353710016c6563fda1178e599cacca7ab802854803040f0866ef940dcbec94",
-      "after": "c909a3d77f0f0d85901bbe941693e7152cfd031f8fa49a2c4f1e8d45f4f5eaca",
+      "after": "1cf65cbaa8c3dea51c7aa351a8746bce3fad7e164e55ae5071a188f86b7106ec",
       "previous": [
         "7db8a83427bc41833c8673eb12f23da21cad41888357873706070557c0d50cd5",
         "11914c2dee5b538656765b97ba424055a2ed686dd6e543be11390b0c20dcd7a5",
@@ -288,7 +289,8 @@
         "9b52ff56256da6dd3eb7e2f6ed632b3e70e638cd0bc8f70833d5e571ad5ec7fc",
         "23f759f18be2d1c81ad80654bfe2f63e2ca9842117034b89877785309be94d63",
         "1b3cf3a5ae57782d450e5c8f58eb988a57f7d104f00d927d38ad1b2ede79d914",
-        "9a065e23eddb97d523bb928573a7d4db60e1ee000ba601b547b71d464d3f44d3"
+        "9a065e23eddb97d523bb928573a7d4db60e1ee000ba601b547b71d464d3f44d3",
+        "c909a3d77f0f0d85901bbe941693e7152cfd031f8fa49a2c4f1e8d45f4f5eaca"
       ]
     },
     "notification_media.py": {
@@ -552,7 +554,7 @@
     },
     "message_edits.py": {
       "before": null,
-      "after": "3be01ff5f6a71e370d59f107aa4513d2ce186d311b20349775e586f4ff1d5657",
+      "after": "0a7fe228d75610b8524a940696184677b12eda4c0124ce3178bae5f21dce68a4",
       "previous": [
         "1d612525ff927c11820dcb484a5886aee35e9a0ffaf45a452bd88145d0c71760",
         "18f45c4b58079db4e238eac3de0a5145529aa1bc557f61acec22a2e0881bc2a1",
@@ -570,7 +572,8 @@
         "d8c1cb49399bb0dcec2924ffa7749e21b0ad13b509aaa04f77b4c87c19fa9812",
         "c217e0725cbe3b2d5cc32682e896a59e45d7c04511461e074fb91a964d47111b",
         "d449b0261ae639b7ecd97f039608f0f65440464b5d7c006b015d07bc2534948a",
-        "1dc52fbfebcc0fb028158bb96bee57a54358f4f572caa977d8d8b191e80e1b18"
+        "1dc52fbfebcc0fb028158bb96bee57a54358f4f572caa977d8d8b191e80e1b18",
+        "3be01ff5f6a71e370d59f107aa4513d2ce186d311b20349775e586f4ff1d5657"
       ]
     },
     "dnd_notifications.py": {
@@ -597,7 +600,7 @@
     },
     "root_status.py": {
       "before": null,
-      "after": "20dfebc5ff7f2f5653a3841b9a312a12e4ec1823870210f0345152e6fe0774d3",
+      "after": "2d1f8fc20ed5bcb23ef6531ed81ee08220219f5684af3e239290b70a9e7107cb",
       "previous": [
         "ce79462d35a1c2678530257bc872ff5a130e0b2b6be03681a5fc9beb7102f75f",
         "73ec419d8148be6f50b09330274d2476debfa9434ccb689cacba37bcf3417b59",
@@ -609,7 +612,8 @@
         "747a8b4d112cee1dc11131ee34513a3a0cc63263ebddcda827f9af28d90a6c18",
         "a406f3d8bbcaa3134966b05e7ccf105b64d6117ee693566dcbdf1f56d3ca249b",
         "c0ded7804c871996299753bfd9c1c2553e8cfa048e48e8520ae1c39043f3214d",
-        "2b7316bdf3b48713f1bc8719fc3b75e5c36c9dbb8658b6431b387487f743fa63"
+        "2b7316bdf3b48713f1bc8719fc3b75e5c36c9dbb8658b6431b387487f743fa63",
+        "20dfebc5ff7f2f5653a3841b9a312a12e4ec1823870210f0345152e6fe0774d3"
       ]
     },
     "notification_text.py": {
@@ -779,7 +783,7 @@
     },
     "review_conversations.py": {
       "before": null,
-      "after": "b0ae877b71791950f3de1506e0789fc10fa5746ff49da92e2e6b3987dccf1c48",
+      "after": "02f28d957080cb77379e9b6214a3c40d6abc7d80133c8f2bd7042038c7f40516",
       "previous": [
         "548193f4f5619fc4140b143a8b56ffe21ad96abef9aafc01df26239745ca3a79",
         "fa2b03f702cb0b35985823bfb47fa108bf4eb4f3dbd3bd237bd3cbf7d6861cc9",
@@ -788,7 +792,8 @@
         "a9fc5e81bccbf41f2eb007063e71e4a6d5289152157bb6f5420e100d7a3226fd",
         "57cf4ab3ae496084d6f6b039319e61bc1cb953e4155a77539ab06cb8b58595cc",
         "fef9b3fd9539cd93008734d7fc8b09dae8ee55071120b5b050903f29a5dee615",
-        "de3490a69998d2e501234a74fe40cd562831fcfb16abcb380f1b97930bbd23fa"
+        "de3490a69998d2e501234a74fe40cd562831fcfb16abcb380f1b97930bbd23fa",
+        "b0ae877b71791950f3de1506e0789fc10fa5746ff49da92e2e6b3987dccf1c48"
       ]
     },
     "restart_notices.py": {
@@ -976,7 +981,10 @@
     },
     "thread_card_v2.py": {
       "before": null,
-      "after": "76af5b41e729cbbff24a651ffc1ac5030448cc58607825722859f118797cb6ab"
+      "after": "06b36cc5461b9a3d40f6532400da55f73150bc195c67232ab39996f677dc0230",
+      "previous": [
+        "76af5b41e729cbbff24a651ffc1ac5030448cc58607825722859f118797cb6ab"
+      ]
     }
   },
   "state_encryption": true
