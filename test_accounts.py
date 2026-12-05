@@ -813,8 +813,8 @@ class AccountTests(unittest.TestCase):
             self.assertIn('Updated the test fixture, <@56>.', body['description'])
             group_id, group = card_at(root['url'])
             self.assertEqual(group_id, original_group)
-            self.assertIn(reply['url'], group['description'])
-            self.assertNotIn('Updated the test fixture', group['description'])
+            self.assertIn('Updated the test fixture', group['description'])
+            self.assertNotIn('View reply', group['description'])
             deliver('review-reply', reply)
 
             reply.update(body=edited, updatedAt='2026-11-05T01:00:00Z')

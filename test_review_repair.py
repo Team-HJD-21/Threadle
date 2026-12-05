@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import Mock,patch
 
 from discord_threads import ApiError
-from review_repair import ReviewRepair,VERSION
+from review_repair import INLINE_VERSION,ReviewRepair,VERSION
 import test_review_conversations as fixtures
 from test_review_conversations import comment,conversation,response
 
@@ -33,6 +33,29 @@ class ExistingReviewRepairTests(unittest.TestCase):
 
     def tick(self,worker):
         with patch('root_status.TopicRoots.closed',return_value=False):return worker.tick()
+
+    def test_inline_repair_restores_existing_link_only_card_in_place(self):
+        reply = comment(2, 'The original reply text')
+        self.current[0]['comments']['nodes'].append(reply)
+        self.send()
+        card = self.posts()[0]
+        original = card['id']
+        embed = card['embeds'][0]
+        embed['description'] = embed['description'].replace(reply['body'], f'[답글 보기](<{reply["url"]}>)')
+        with self.queue.connect() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS review_repair_flags(version TEXT PRIMARY KEY)')
+            db.execute('INSERT INTO review_repair_flags VALUES(?)', (VERSION,))
+            db.execute('INSERT INTO review_reply_cards VALUES(?,?,?)', (self.topic.key, 'T1', '2'))
+        worker = self.worker()
+        with self.queue.connect() as db:
+            self.assertEqual(db.execute('SELECT version,topic FROM review_repair_jobs').fetchall(),
+                             [(INLINE_VERSION, self.topic.key)])
+        self.assertTrue(self.tick(worker))
+        self.assertFalse(self.tick(worker))
+        self.assertEqual([row['id'] for row in self.posts()], [original])
+        content = self.posts()[0]['embeds'][0]['description']
+        self.assertIn(reply['body'], content)
+        self.assertNotIn('답글 보기', content)
 
     def test_one_off_removes_old_deleted_replies_without_new_webhook(self):
         self.current[0]['comments']['nodes'].append(comment(2,'Old deleted reply'))

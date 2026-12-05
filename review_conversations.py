@@ -112,7 +112,7 @@ def comment_text(comment, body):
     return f'**{author}**{when}\n{body}'
 
 
-def render(topic,thread,separate=(),language='ko'):
+def render(topic,thread):
     comments=thread['comments'];root=comments[0]
     location=thread.get('path') or ''
     line=thread.get('line')
@@ -126,13 +126,7 @@ def render(topic,thread,separate=(),language='ko'):
     code=preview(thread)
     if code:header+='\n\n'+code
     elif location:header+='\n\n`'+location.replace('`','ˋ')+'`'
-    conversation=[]
-    for comment in comments:
-        body = comment.get('body') or ''
-        if str(comment['databaseId']) in separate:
-            label = 'View reply' if language == 'en' else '답글 보기'
-            body = f'[{label}](<{comment["url"]}>)'
-        conversation.append(comment_text(comment, body))
+    conversation=[comment_text(comment, comment.get('body') or '') for comment in comments]
     return {'title':f'PR #{topic.number} · Review thread','url':root.get('url') or topic.url,
             'description':header+'\n\n'+'\n\n────\n\n'.join(conversation),
             'color':GREEN if thread['isResolved'] else RED}
@@ -252,7 +246,7 @@ class ReviewConversations:
             db.execute('INSERT OR IGNORE INTO review_parent_ready VALUES(?,?)',(topic.key,identity))
             db.execute('INSERT OR REPLACE INTO review_parent_authors VALUES(?,?,?)',(topic.key,identity,login))
 
-    def deliver(self,topic,entries,event_key,closed,language,current=None):
+    def deliver(self,topic,entries,event_key,closed,language,current=None,*,refresh_reply_cards=True):
         from message_edits import MutableMessages
         if current is None:current=snapshot(self.github,topic)
         entries,current,retired=self.reconcile_deletions(topic,entries,current)
@@ -359,12 +353,13 @@ class ReviewConversations:
                 separate.update(fresh_replies)
             split_changes = updated_replies | fresh_replies.keys()
             untouched = (separate & current_comments.keys()) - split_changes
-            split_changes.update(self.stale_reply_cards(topic, current_comments, untouched))
+            if refresh_reply_cards:
+                split_changes.update(self.stale_reply_cards(topic, current_comments, untouched))
             removed = separate & retired
             obj={'html_url':thread['comments'][0].get('url'),
                  'created_at':thread['comments'][0].get('createdAt'),
                  'updated_at':dt.datetime.fromtimestamp(version,dt.timezone.utc).isoformat()}
-            rendered=render(topic,thread,separate,language)
+            rendered=render(topic,thread)
             fingerprint=nonce(rendered['description']+str(rendered['color']))
             delivered=mutable.update(topic,kind,obj,'threadle_review_conversation',{'action':'snapshot' if node in new_targets else 'edited',
                                        '_new_mentions': sorted(root_mentions), '_edited_mentions': sorted(edited_mentions),

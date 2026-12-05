@@ -7,6 +7,7 @@ from review_conversations import ReviewConversations,snapshot,source_kind
 
 LOG=logging.getLogger('review-repair')
 VERSION='review-numbered-context-v4'
+INLINE_VERSION='review-inline-replies-v1'
 
 
 class ReviewRepair:
@@ -25,29 +26,33 @@ class ReviewRepair:
             if not db.execute('SELECT 1 FROM review_repair_flags WHERE version=?',(VERSION,)).fetchone():
                 db.execute('INSERT OR IGNORE INTO review_repair_jobs(version,topic) SELECT ?,topic FROM review_conversations GROUP BY topic',(VERSION,))
                 db.execute('INSERT INTO review_repair_flags VALUES(?)',(VERSION,))
+            if not db.execute('SELECT 1 FROM review_repair_flags WHERE version=?',(INLINE_VERSION,)).fetchone():
+                db.execute('INSERT OR IGNORE INTO review_repair_jobs(version,topic) SELECT ?,topic FROM review_reply_cards GROUP BY topic',(INLINE_VERSION,))
+                db.execute('INSERT INTO review_repair_flags VALUES(?)',(INLINE_VERSION,))
 
     def tick(self):
         if self.complete or self.clock()<self.next_check:return False
         with self.queue.connect() as db:
-            row=db.execute('SELECT topic,attempts FROM review_repair_jobs WHERE version=? AND done=0 AND next<=? ORDER BY rowid LIMIT 1',(VERSION,self.clock())).fetchone()
+            versions=(VERSION,INLINE_VERSION)
+            row=db.execute('SELECT version,topic,attempts FROM review_repair_jobs WHERE version IN (?,?) AND done=0 AND next<=? ORDER BY rowid LIMIT 1',(*versions,self.clock())).fetchone()
             if not row:
-                future=db.execute('SELECT min(next) FROM review_repair_jobs WHERE version=? AND done=0',(VERSION,)).fetchone()[0]
+                future=db.execute('SELECT min(next) FROM review_repair_jobs WHERE version IN (?,?) AND done=0',versions).fetchone()[0]
                 if future is None:self.complete=True
                 else:self.next_check=future
         if not row:return False
-        key,attempts=row
+        version,key,attempts=row
         try:
-            self.repair(key)
+            self.repair(key,version)
             with self.queue.connect() as db:
-                db.execute('UPDATE review_repair_jobs SET done=1 WHERE version=? AND topic=?',(VERSION,key))
+                db.execute('UPDATE review_repair_jobs SET done=1 WHERE version=? AND topic=?',(version,key))
             LOG.info('Existing review cards reconciled binding=%s topic=%s',self.binding.id,key)
         except Exception as error:
             with self.queue.connect() as db:
-                db.execute('UPDATE review_repair_jobs SET attempts=attempts+1,next=? WHERE version=? AND topic=?',(self.clock()+min(900,2**min(attempts+1,10)),VERSION,key))
+                db.execute('UPDATE review_repair_jobs SET attempts=attempts+1,next=? WHERE version=? AND topic=?',(self.clock()+min(900,2**min(attempts+1,10)),version,key))
             LOG.warning('Existing review reconciliation deferred binding=%s error=%s',self.binding.id,type(error).__name__)
         return True
 
-    def repair(self,key):
+    def repair(self,key,version=VERSION):
         binding=self.binding
         if self.service.registry.get(binding.id)!=binding:raise RuntimeError('Connection changed')
         prefix='github-thread:'+binding.repo+':pr:'
@@ -55,6 +60,9 @@ class ReviewRepair:
         with self.queue.connect() as db:
             link=db.execute('SELECT channel,thread FROM links WHERE topic=?',(key,)).fetchone()
             known=db.execute('SELECT node,root FROM review_conversations WHERE topic=?',(key,)).fetchall()
+            if version==INLINE_VERSION:
+                affected={row[0] for row in db.execute('SELECT DISTINCT node FROM review_reply_cards WHERE topic=?',(key,))}
+                known=[(node,root) for node,root in known if node in affected]
             sources={r[0] for r in db.execute('SELECT source FROM message_sources')}
             deleted={r[0] for r in db.execute('SELECT source FROM deleted_sources WHERE done=1')}
             members=db.execute('SELECT comment,node FROM review_members WHERE topic=?',(key,)).fetchall()
@@ -91,8 +99,10 @@ class ReviewRepair:
         if self.service.comment_bridge is not None:routed.review_replies=self.service.comment_bridge.replies.context(binding)
         from root_status import TopicRoots
         roots=TopicRoots(routed,github)
-        self.regroup_body(topic,pr,routed,roots,link[1])
-        ReviewConversations(routed,github).deliver(topic,entries,'repair:'+VERSION,lambda:roots.closed(topic),binding.config.get('language','ko'),current=current)
+        if version==VERSION:self.regroup_body(topic,pr,routed,roots,link[1])
+        ReviewConversations(routed,github).deliver(topic,entries,'repair:'+version,lambda:roots.closed(topic),
+                                                 binding.config.get('language','ko'),current=current,
+                                                 refresh_reply_cards=version!=INLINE_VERSION)
 
     def regroup_body(self,topic,pr,routed,roots,thread):
         """Repair a tracked PR body split around other known messages, once.
