@@ -315,11 +315,15 @@ class MutableMessages:
                     existing=None
             if not existing:
                 if dismissal:continue
+                if event == 'threadle_review_reply':
+                    if not mention_names:continue
+                    data['_mention_only'] = True
                 if isinstance(threads.api, Api) and mention_names:
                     data['_mention_names'] = mention_names
                 silent = (bridge_operation or threads.notifications_suppressed() or payload.get('action') == 'edited'
                           or (current and (not known or not mention_names)))
                 sent=threads.api.call('POST',f'/channels/{thread_id}/messages',dict(data,nonce=nonce(thread_id+":"+receipt),enforce_nonce=True,**({'flags':1<<12} if silent else {})))
+                if sent is None:continue
             with self.queue.connect() as db:db.execute('INSERT INTO source_pages VALUES(?,?,?,?) ON CONFLICT(source,page) DO UPDATE SET message=excluded.message,media=excluded.media',(source,index,sent['id'],origin))
             threads.remember_delivery(receipt,sent['id'])
         with self.queue.connect() as db:surplus=db.execute('SELECT page,message FROM source_pages WHERE source=? AND page>=?',(source,len(pages))).fetchall()
@@ -335,13 +339,13 @@ class MutableMessages:
         edited_mentions = added_names(payload, obj.get('body', '')) | set(payload.get('_edited_mentions', ()))
         notice_mentions = sorted(edited_mentions)[:MAX_RECIPIENTS]
         if notice_mentions and isinstance(threads.api, Api) and not threads.notifications_suppressed():
-            source_url = payload.get('_reply_url') or obj.get('html_url') or topic.url
-            label = 'View on GitHub' if language == 'en' else 'GitHub 원문'
-            notice = {'description': ' '.join('@' + login for login in notice_mentions)
-                      + f' · [{label}](<{source_url}>)', 'url': source_url}
+            source_url = self.card_url(topic, kind, thread_id)
             receipt = 'github-event:' + nonce(topic.key + ':' + event_key + ':edited-mentions')
-            if not threads.delivered(thread_id, receipt):
-                notice['footer'] = {'text': receipt}
+            if source_url and not threads.delivered(thread_id, receipt):
+                title = 'New mention on GitHub' if language == 'en' else 'GitHub에서 새로 멘션됨'
+                notice = {'title': title, 'url': source_url,
+                          'description': ' '.join('@' + login for login in notice_mentions),
+                          'footer': {'text': receipt}}
                 sent = threads.api.call('POST', f'/channels/{thread_id}/messages',
                                         {'embeds': [notice], 'allowed_mentions': {'parse': []},
                                          '_mention_names': notice_mentions, '_mention_only': True,
@@ -354,6 +358,13 @@ class MutableMessages:
             replies.comment_applied(bridge_operation, topic, thread_id, obj.get('id'))
         if closed():threads.api.call('PATCH','/channels/'+thread_id,{'archived':True})
         return thread_id
+
+    def card_url(self, topic, kind, thread_id):
+        source = 'github-source:' + nonce(topic.key + ':' + kind)
+        with self.queue.connect() as db:
+            page = db.execute('SELECT message FROM source_pages JOIN message_sources USING(source) '
+                              'WHERE source=? AND thread=? AND page=0', (source, thread_id)).fetchone()
+        return f'https://discord.com/channels/{self.threads.guild}/{thread_id}/{page[0]}' if page else None
 
 
 

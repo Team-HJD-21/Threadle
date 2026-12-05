@@ -314,13 +314,12 @@ class ReviewConversations:
             self.parent(topic,thread['comments'][0].get('review') or {},entries,event_key,mutable,closed,language)
             version=dt.datetime.now(dt.timezone.utc).timestamp()
             if previous:version=max(version,previous[0]+0.001)
-            from account_mentions import added_names, names
+            from account_mentions import MAX_RECIPIENTS, added_names, names
             current_comments = {str(comment['databaseId']): comment for comment in thread['comments']}
             fresh_replies = {}
             updated_replies = set()
             root_mentions = set()
             edited_mentions = set()
-            reply_url = None
             for kind_event, entry in entries:
                 if kind_event != 'pull_request_review_comment' or entry.get('action') not in ('created', 'edited'):
                     continue
@@ -342,8 +341,6 @@ class ReviewConversations:
                     updated_replies.add(identity)
                 found = added_names(entry, comment.get('body', '')) & current_names
                 edited_mentions.update(found)
-                if found:
-                    reply_url = current_comment.get('url') or reply_url
             if str((thread['comments'][0].get('review') or {}).get('databaseId')) in batches:
                 root_mentions.update(names(thread['comments'][0].get('body')))
             if fresh_replies:
@@ -362,17 +359,18 @@ class ReviewConversations:
             rendered=render(topic,thread)
             fingerprint=nonce(rendered['description']+str(rendered['color']))
             delivered=mutable.update(topic,kind,obj,'threadle_review_conversation',{'action':'snapshot' if node in new_targets else 'edited',
-                                       '_new_mentions': sorted(root_mentions), '_edited_mentions': sorted(edited_mentions),
-                                       '_reply_url': reply_url},
+                                       '_new_mentions': sorted(root_mentions), '_edited_mentions': sorted(edited_mentions)},
                                      event_key+':conversation:'+node+':'+fingerprint,rendered,(lambda:False) if split_changes else closed,language)
+            card_url = mutable.card_url(topic, kind, delivered) if delivered and split_changes else None
             for identity, comment in current_comments.items():
-                if identity not in split_changes:
+                if not card_url or identity not in split_changes:
                     continue
-                title = f'PR #{topic.number} · ' + ('Code review reply' if language == 'en' else '코드 리뷰 답글')
-                reply = {'title': title, 'url': comment['url'], 'description': comment_text(comment, comment.get('body') or '')}
+                title = 'New code review reply' if language == 'en' else '새 코드 리뷰 답글'
+                recipients = sorted(fresh_replies.get(identity, names(comment.get('body'))))[:MAX_RECIPIENTS]
+                reply = {'title': title, 'url': card_url, 'description': ' '.join('@' + login for login in recipients)}
                 # The dedicated source recovers by its own marker, including when an old notice linked to the same reply.
                 payload = {'action': 'created' if identity in fresh_replies else 'edited',
-                           '_new_mentions': sorted(fresh_replies.get(identity, ()))}
+                           '_new_mentions': recipients if identity in fresh_replies else []}
                 mutable.update(topic,reply_kind(identity),comment,'threadle_review_reply',payload,
                                event_key+':review-reply:'+identity,reply,lambda:False,language)
             if split_changes and delivered and closed():

@@ -317,6 +317,11 @@ RELEASES.insert(0, ('v1.0.0-beta.68', '리뷰 카드에 답글 본문 표시', '
    'Read code review replies in order directly in the conversation card.'),
 ]))
 
+RELEASES.insert(0, ('v1.0.0-beta.69', '멘션 알림에서 대화로 이동', 'Open the conversation from a mention', [
+  ('코드 리뷰 답글과 글 수정으로 추가된 멘션은 짧은 카드로 알려줍니다. 제목을 누르면 Discord의 본문 카드로 이동합니다.',
+   'Short cards notify you about mentions in review replies or edits. Click the title to open the original card in Discord.'),
+]))
+
 def content(t,admin=False):
     title=t('사이트·관리자 패치노트','Website & administration changelog') if admin else t('Threadle 패치노트','Threadle changelog')
     intro=t('사이트와 운영 관리 화면의 변경 사항입니다.','Changes to the website and operational administration.') if admin else t('Discord에서 사용하는 Threadle의 새 기능과 개선 사항입니다.','New features and improvements to Threadle in Discord.')
