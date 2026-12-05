@@ -1,5 +1,5 @@
 {
-  "version": "v1.0.0-beta.67",
+  "version": "v1.0.0-beta.68",
   "baseline": "2026.11.02.8",
   "files": {
     "demo_web.py": {
@@ -102,7 +102,7 @@
     },
     "changelog.py": {
       "before": "261336f2f039d63348697c8fb4f9f7ec8f25c959ad6f0e2ccd74230f8c208e28",
-      "after": "ab00b4c0b5af821d965fe82c17eb244129745621b2c566d8f9b070333ea940d0",
+      "after": "ac97f93efcdb820f566eeb56540c127d8664369a906e15112c351ee93df412b0",
       "previous": [
         "ce59507c70872a51ef2bbd42a7ee232a5bd4e2692a6b0c8903887594a1e59b90",
         "70c46b09eeacc09189050699f22f47224d0f1b157c741d0f25f9f51bd23af677",
@@ -186,7 +186,8 @@
         "678f87533b770ecbf27a2040b1b04fc02946bbf18c921a840fa1b4f788faf94b",
         "2bf43c80c5c67150f92955a7a7168da70fcbcf6c8a3cc0dabe7eb363e58cdbf3",
         "e852e92689551b58b926212865336c1e40a30f517eafbec6616058c3820ac4d6",
-        "cc51e57131b6cbb1ec0e1045aa0fbdbf50554217f0778f6c8d431e082c5773af"
+        "cc51e57131b6cbb1ec0e1045aa0fbdbf50554217f0778f6c8d431e082c5773af",
+        "ab00b4c0b5af821d965fe82c17eb244129745621b2c566d8f9b070333ea940d0"
       ]
     },
     "web_assets/preview.js": {
@@ -786,7 +787,7 @@
     },
     "review_conversations.py": {
       "before": null,
-      "after": "02f28d957080cb77379e9b6214a3c40d6abc7d80133c8f2bd7042038c7f40516",
+      "after": "0a61ddf773a11e28fa134c1ee91e6e354e432088b5e41acc43d0a8b1d7bd3ac1",
       "previous": [
         "548193f4f5619fc4140b143a8b56ffe21ad96abef9aafc01df26239745ca3a79",
         "fa2b03f702cb0b35985823bfb47fa108bf4eb4f3dbd3bd237bd3cbf7d6861cc9",
@@ -796,7 +797,8 @@
         "57cf4ab3ae496084d6f6b039319e61bc1cb953e4155a77539ab06cb8b58595cc",
         "fef9b3fd9539cd93008734d7fc8b09dae8ee55071120b5b050903f29a5dee615",
         "de3490a69998d2e501234a74fe40cd562831fcfb16abcb380f1b97930bbd23fa",
-        "b0ae877b71791950f3de1506e0789fc10fa5746ff49da92e2e6b3987dccf1c48"
+        "b0ae877b71791950f3de1506e0789fc10fa5746ff49da92e2e6b3987dccf1c48",
+        "02f28d957080cb77379e9b6214a3c40d6abc7d80133c8f2bd7042038c7f40516"
       ]
     },
     "restart_notices.py": {
@@ -878,11 +880,12 @@
     },
     "review_repair.py": {
       "before": null,
-      "after": "fe6407d0606a0cadc0d755a7e613b52e425d65fe187e9cdd4f7ae1bb1dac4f69",
+      "after": "566f5090ba2fa52ea4a8831312df29fb035f3c2bd371412991896d5ed9d6b7f0",
       "previous": [
         "f0dd64f41e7f173c97252296528a7d674d9f3863e42baedee2623ecf16f9bc68",
         "f30d6d6d0ddd8678e93bfedff478cc7570f6504fa5c1512ab54322e94e718403",
-        "5fdfbd18cdae22fd8810374f8646f7b6e3c72ff5d06dc5d94a21cb62277cd689"
+        "5fdfbd18cdae22fd8810374f8646f7b6e3c72ff5d06dc5d94a21cb62277cd689",
+        "fe6407d0606a0cadc0d755a7e613b52e425d65fe187e9cdd4f7ae1bb1dac4f69"
       ]
     },
     "review_code.py": {

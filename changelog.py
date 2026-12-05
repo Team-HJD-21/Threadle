@@ -312,6 +312,11 @@ RELEASES.insert(0, ('v1.0.0-beta.67', '알림 처리 복구', 'Notification reco
    'Threadle retries briefly when Windows interrupts access to saved settings, so delivery can continue.'),
 ]))
 
+RELEASES.insert(0, ('v1.0.0-beta.68', '리뷰 카드에 답글 본문 표시', 'Review replies in context', [
+  ('코드 리뷰 카드에서 답글 본문을 대화 순서대로 바로 읽을 수 있습니다.',
+   'Read code review replies in order directly in the conversation card.'),
+]))
+
 def content(t,admin=False):
     title=t('사이트·관리자 패치노트','Website & administration changelog') if admin else t('Threadle 패치노트','Threadle changelog')
     intro=t('사이트와 운영 관리 화면의 변경 사항입니다.','Changes to the website and operational administration.') if admin else t('Discord에서 사용하는 Threadle의 새 기능과 개선 사항입니다.','New features and improvements to Threadle in Discord.')
