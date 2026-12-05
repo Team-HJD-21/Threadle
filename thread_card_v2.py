@@ -79,7 +79,7 @@ def fits(cards):
 
 
 def render(data):
-    if data.get('_mention_only'):
+    if data.get('_mention_only') and not data['embeds'][0].get('title'):
         line = data['embeds'][0]['description']
         if len(line) > 2000:
             return None

@@ -703,21 +703,13 @@ class AccountTests(unittest.TestCase):
 
         return transport, threads, topic, messages, writes, respond
 
-    def assert_edit_mention_line(self, message, mention, source):
-        from thread_card_v2 import TEXT, restore
+    def assert_mention_card(self, message, title, source, mention):
+        from thread_card_v2 import restore
 
-        if message.get('content'):
-            text = message['content']
-            self.assertFalse(message.get('embeds'))
-        else:
-            display, = message['components']
-            self.assertEqual(display['type'], TEXT)
-            card, = restore(message)['embeds']
-            self.assertNotIn('title', card)
-            text = card['description']
-        self.assertIn(mention, text)
-        self.assertIn(source, text)
-        self.assertNotIn('\n', text)
+        card, = restore(message)['embeds']
+        self.assertEqual(card['title'], title)
+        self.assertEqual(card['url'], source)
+        self.assertEqual(card['description'], mention)
 
     def test_edited_pr_comment_pings_only_new_people_in_its_existing_thread(self):
         from message_edits import deliver_events
@@ -763,11 +755,12 @@ class AccountTests(unittest.TestCase):
         posts = [row for method, _, row in writes if method == 'POST']
         self.assertEqual([row['allowed_mentions']['users'] for row in posts], [['56'], ['55']])
         self.assertTrue(posts[0]['flags'] & V2)
-        self.assert_edit_mention_line(posts[1], '<@55>', topic.url + '#issuecomment-7')
+        self.assert_mention_card(posts[1], 'New mention on GitHub',
+                                 'https://discord.com/channels/1000/7777/9000', '<@55>')
         self.assertTrue(all(not wire['allowed_mentions'].get('users') for method, _, wire in writes if method == 'PATCH'))
         self.assertIn('<@57>', restore(messages['9000'])['embeds'][0]['description'])
 
-    def test_review_reply_mentions_live_in_the_body_card_and_edits_ping_once(self):
+    def test_review_reply_and_edit_alerts_link_to_the_same_conversation_card(self):
         from message_edits import deliver_events
         from test_review_conversations import comment, conversation, response
         from thread_card_v2 import restore
@@ -800,18 +793,21 @@ class AccountTests(unittest.TestCase):
             deliver_events(threads, topic, 'pull_request_review_comment', payload, identity,
                            lambda: False, 'en', github=self.github)
 
-        def card_at(source):
+        def card_at(*, source=None, title=None):
             return next((identity, embed) for identity, row in messages.items()
-                        for embed in restore(row).get('embeds', []) if embed.get('url') == source)
+                        for embed in restore(row).get('embeds', [])
+                        if (source and embed.get('url') == source) or (title and embed.get('title') == title))
 
         with patch('discord_threads.urlopen', side_effect=respond):
             deliver('review-root', root)
-            original_group, _ = card_at(root['url'])
+            original_group, _ = card_at(source=root['url'])
+            jump = f'https://discord.com/channels/1000/7777/{original_group}'
             snapshot[0]['comments']['nodes'].append(reply)
             deliver('review-reply', reply)
-            reply_id, body = card_at(reply['url'])
-            self.assertIn('Updated the test fixture, <@56>.', body['description'])
-            group_id, group = card_at(root['url'])
+            reply_id, alert = card_at(title='New code review reply')
+            self.assertEqual(alert['url'], jump)
+            self.assertEqual(alert['description'], '<@56>')
+            group_id, group = card_at(source=root['url'])
             self.assertEqual(group_id, original_group)
             self.assertIn('Updated the test fixture', group['description'])
             self.assertNotIn('View reply', group['description'])
@@ -820,7 +816,7 @@ class AccountTests(unittest.TestCase):
             reply.update(body=edited, updatedAt='2026-11-05T01:00:00Z')
             deliver('review-edit', reply, 'edited', original)
             deliver('review-edit', reply, 'edited', original)
-            edited_id, edited_body = card_at(reply['url'])
+            edited_id, edited_body = card_at(title='New code review reply')
             self.assertEqual(edited_id, reply_id)
             self.assertIn('<@55>', edited_body['description'])
             notifying_posts = [(message, wire) for method, message, wire in writes
@@ -828,7 +824,7 @@ class AccountTests(unittest.TestCase):
             self.assertEqual([wire['allowed_mentions']['users'] for _, wire in notifying_posts],
                              [['56'], ['55']])
             self.assertEqual(notifying_posts[0][0], reply_id)
-            self.assert_edit_mention_line(notifying_posts[1][1], '<@55>', reply['url'])
+            self.assert_mention_card(notifying_posts[1][1], 'New mention on GitHub', jump, '<@55>')
             self.assertTrue(all(not wire['allowed_mentions'].get('users')
                                 for method, _, wire in writes if method == 'PATCH'))
 
@@ -837,15 +833,16 @@ class AccountTests(unittest.TestCase):
             snapshot[0]['comments']['nodes'].append(sibling)
             sent_before = sum(method == 'POST' for method, _, _ in writes)
             deliver('review-sibling', sibling)
-            recovered_id, recovered_body = card_at(reply['url'])
+            recovered_id, recovered_alert = card_at(title='New code review reply')
             self.assertEqual(recovered_id, reply_id)
-            self.assertIn('Recovered change', recovered_body['description'])
+            self.assertEqual(recovered_alert['url'], jump)
+            self.assertIn('Recovered change', card_at(source=root['url'])[1]['description'])
             self.assertEqual(sum(method == 'POST' for method, _, _ in writes), sent_before)
 
             snapshot[0]['comments']['nodes'].remove(reply)
             deliver('review-delete', reply, 'deleted')
             self.assertNotIn(reply_id, messages)
-            self.assertNotIn(reply['url'], card_at(root['url'])[1]['description'])
+            self.assertNotIn('Updated the test fixture', card_at(source=root['url'])[1]['description'])
 
     def test_scheduled_notifications_cannot_inherit_another_threads_mention_policy(self):
         import threading
